@@ -49,10 +49,16 @@ export default function App() {
       <Header
         theme={theme}
         user={user}
+        adminOpen={section === "admin"}
         onToggleTheme={toggleTheme}
         onHome={goHome}
         onSignOut={handleSignOut}
-        onAdmin={() => { if (user?.role === "admin") setSection("admin"); }}
+        onAdmin={() => {
+          if (user?.role === "admin") {
+            if (section === "admin") goHome();
+            else setSection("admin");
+          }
+        }}
         onTeams={() => {
           if (user?.role === "coordinador") setSection("team-assignments");
         }}
@@ -69,7 +75,7 @@ export default function App() {
             <PasswordRecoveryPage />
           ) : user ? (
             section === "admin" && user.role === "admin" ? (
-              <AdminPage />
+              <AdminPage onPreview={goHome} />
             ) : section === "team-assignments" && user.role === "coordinador" ? (
               <TeamAssignments userId={user.id} />
             ) : section === "tracking" && (user.role === "admin" || user.role === "coordinador") ? (

@@ -1,6 +1,7 @@
 import type { AuthUser } from "../../modules/auth/authTypes";
 import type { Theme } from "../../types";
 import { Moon as MoonIcon } from "@phosphor-icons/react/dist/csr/Moon";
+import { ArrowLeft as ArrowLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowLeft";
 import { SignOut as SignOutIcon } from "@phosphor-icons/react/dist/csr/SignOut";
 import { Sun as SunIcon } from "@phosphor-icons/react/dist/csr/Sun";
 import { UsersThree as UsersThreeIcon } from "@phosphor-icons/react/dist/csr/UsersThree";
@@ -14,9 +15,10 @@ interface HeaderProps {
   onAdmin: () => void;
   onTeams: () => void;
   onTracking: () => void;
+  adminOpen: boolean;
 }
 
-export function Header({ theme, user, onToggleTheme, onHome, onSignOut, onAdmin, onTeams, onTracking }: HeaderProps) {
+export function Header({ theme, user, onToggleTheme, onHome, onSignOut, onAdmin, onTeams, onTracking, adminOpen }: HeaderProps) {
   const roleLabel = user?.role === "admin" ? "Administrador" : user?.role === "coordinador" ? "Coordinador" : "Aplicador";
   return (
     <header className="top">
@@ -48,9 +50,16 @@ export function Header({ theme, user, onToggleTheme, onHome, onSignOut, onAdmin,
         </button>
         {user && (
           user.role === "admin" ? (
-            <button type="button" className="adb" onClick={onAdmin} aria-label="Administrar">
-              <UsersThreeIcon size={18} aria-hidden="true" />
-              <span className="lbl-long">Administrar</span><span className="lbl-short">Admin</span>
+            <button
+              type="button"
+              className="adb"
+              onClick={onAdmin}
+              aria-label={adminOpen ? "Volver al portal" : "Administrar"}
+              aria-pressed={adminOpen}
+            >
+              {adminOpen ? <ArrowLeftIcon size={18} aria-hidden="true" /> : <UsersThreeIcon size={18} aria-hidden="true" />}
+              <span className="lbl-long">{adminOpen ? "Volver al portal" : "Administrar"}</span>
+              <span className="lbl-short">{adminOpen ? "Portal" : "Admin"}</span>
             </button>
           ) : user.role === "coordinador" ? (
             <>

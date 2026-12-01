@@ -19,9 +19,11 @@ const ICONS: Record<ProgramIconKey, ComponentType<IconProps>> = {
 };
 
 const PROGRAM_IMAGES: Record<string, string> = {
-  sispar: "/img/sispar.png",
-  almera: "/img/alen.png",
-  mesa: "/img/mesa.svg",
+  sispar: `${import.meta.env.BASE_URL}img/sispar.png`,
+  almera: `${import.meta.env.BASE_URL}img/alen.png`,
+  mesa: `${import.meta.env.BASE_URL}img/mesa.svg`,
+  "mesa-ayudas": `${import.meta.env.BASE_URL}img/mesa.svg`,
+  "mesa-de-ayudas": `${import.meta.env.BASE_URL}img/mesa.svg`,
 };
 
 interface ProgramIconProps {
@@ -48,7 +50,7 @@ function ProgramImage({ program, imageUrl, size }: { program: Program; imageUrl:
 
 export function ProgramIcon({ program, size = 26 }: ProgramIconProps) {
   const Icon = ICONS[program.icon];
-  const imageUrl = program.imageUrl ?? PROGRAM_IMAGES[program.id];
+  const imageUrl = PROGRAM_IMAGES[program.id.trim().toLowerCase()] ?? program.imageUrl;
 
   return imageUrl
     ? <ProgramImage key={imageUrl} program={program} imageUrl={imageUrl} size={size} />

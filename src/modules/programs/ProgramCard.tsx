@@ -13,8 +13,8 @@ export function ProgramCard({ program, guides, completedGuides }: ProgramCardPro
   const percent = (completedGuides / Math.max(guides.length, 1)) * 100;
   return (
     <div className="wbody">
-      <div className="ic">
-        <ProgramIcon program={program} size={40} />
+      <div className="program-artwork">
+        <ProgramIcon program={program} size={180} />
       </div>
       <h3>{program.name}</h3>
       <p>{program.description}</p>
