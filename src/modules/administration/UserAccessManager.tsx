@@ -260,7 +260,10 @@ export function UserAccessManager() {
     setNotice("");
     const results: BulkUserResult[] = [];
     try {
-      for (const [index, row] of rows.entries()) {
+      const creationOrder = [...rows].sort(
+        (left, right) => Number(right.role === "coordinador") - Number(left.role === "coordinador"),
+      );
+      for (const [index, row] of creationOrder.entries()) {
         onProgress(`Procesando ${index + 1} de ${rows.length}: ${row.email}`);
         try {
           const result = await invokeManager({
@@ -270,6 +273,7 @@ export function UserAccessManager() {
             role: row.role,
             programIds: row.programIds,
             teamIds: row.teamIds,
+            coordinatorName: row.coordinatorName || undefined,
           });
           results.push({
             spreadsheetRow: row.spreadsheetRow,
@@ -352,6 +356,9 @@ export function UserAccessManager() {
           teams={teams}
           programs={programs}
           existingEmails={profiles.map((profile) => profile.email)}
+          existingCoordinators={profiles
+            .filter((profile) => profile.role === "coordinador" && profile.active)
+            .map((profile) => ({ fullName: profile.fullName }))}
           onCreateUsers={createBulkUsers}
         />
       )}

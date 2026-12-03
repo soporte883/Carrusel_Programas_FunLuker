@@ -2,6 +2,7 @@ import type { Guide } from "../../types";
 import { Play as PlayIcon } from "@phosphor-icons/react/dist/csr/Play";
 import { LockKey as LockKeyIcon } from "@phosphor-icons/react/dist/csr/LockKey";
 import { getYouTubeThumbnail } from "../../utils/video";
+import { COMPLETION_THRESHOLD } from "../progress/constants";
 
 interface GuideCardProps {
   guide: Guide;
@@ -9,11 +10,12 @@ interface GuideCardProps {
   position: number;
   total: number;
   percent: number;
+  completed: boolean;
   unlocked: boolean;
 }
 
 /** Contenido de cada tarjeta del carrusel de videos. */
-export function GuideCard({ guide, position, total, percent, unlocked }: GuideCardProps) {
+export function GuideCard({ guide, position, total, percent, completed, unlocked }: GuideCardProps) {
   const cover = guide.coverUrl ?? getYouTubeThumbnail(guide.embedUrl);
   const hasVideo = !!(guide.videoUrl || guide.embedUrl);
 
@@ -37,7 +39,15 @@ export function GuideCard({ guide, position, total, percent, unlocked }: GuideCa
       <div className="vb">
         <b>{guide.title}</b>
         <span>{guide.description}</span>
-        <em>{unlocked ? `Ver guía · ${percent}%` : "Completa la guía anterior para desbloquear"}</em>
+        <em>
+          {!unlocked
+            ? "Completa la guía anterior para desbloquear"
+            : completed
+              ? "Guía completada"
+              : guide.quizQuestions.length > 0 && percent >= COMPLETION_THRESHOLD
+                ? "Responde la comprobación"
+                : `Ver guía · ${percent}%`}
+        </em>
       </div>
     </>
   );

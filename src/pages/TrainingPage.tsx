@@ -17,7 +17,14 @@ interface TrainingPageProps {
 /** Zona autenticada: programas, guías y avance de la persona. Se monta con `key={userId}`. */
 export function TrainingPage({ userId, email, role, teamIds, programId, onOpenProgram, onBack }: TrainingPageProps) {
   const catalog = useCatalog(userId, role, teamIds);
-  const { progress, report, loading: progressLoading, error: progressError } = useProgress(userId, email);
+  const {
+    progress,
+    report,
+    verifyQuizEligibility,
+    markQuizCompleted,
+    loading: progressLoading,
+    error: progressError,
+  } = useProgress(userId, email);
   const program = catalog.programs.find((item) => item.id === programId);
 
   if (catalog.loading || progressLoading) return <p className="hint" role="status">Cargando tus rutas de capacitación…</p>;
@@ -31,6 +38,8 @@ export function TrainingPage({ userId, email, role, teamIds, programId, onOpenPr
         guides={catalog.guidesByProgram[program.id] ?? []}
         progress={progress}
         onReport={report}
+        onVerifyQuizEligibility={verifyQuizEligibility}
+        onQuizCompleted={markQuizCompleted}
         onBack={onBack}
       />
     ) : catalog.programs.length === 0 ? (

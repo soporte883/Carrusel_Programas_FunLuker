@@ -19,6 +19,7 @@ interface TeamMember {
   fullName: string;
   email: string;
   teamIds: string[];
+  assignedToMe: boolean;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -29,6 +30,7 @@ export function TeamAssignments({ userId }: { userId: string }) {
   const [programs, setPrograms] = useState<TeamProgram[]>([]);
   const [members, setMembers] = useState<TeamMember[]>([]);
   const [assigned, setAssigned] = useState<Set<string>>(new Set());
+  const [showAssignedOnly, setShowAssignedOnly] = useState(false);
   const [loading, setLoading] = useState(true);
   const [savingKey, setSavingKey] = useState("");
   const [error, setError] = useState("");
@@ -45,18 +47,20 @@ export function TeamAssignments({ userId }: { userId: string }) {
     setError("");
     try {
       const client = requireSupabase();
-      const [teamResult, membershipResult, profileResult, programResult, assignmentResult] = await Promise.all([
+      const [teamResult, membershipResult, profileResult, programResult, assignmentResult, coordinatorLinkResult] = await Promise.all([
         client.from("teams").select("id, name").order("name"),
         client.from("team_memberships").select("user_id, team_id"),
         client.from("profiles").select("user_id, full_name, email, role, active").eq("role", "aplicador").eq("active", true).order("full_name"),
         client.from("programs").select("id, name").eq("is_active", true).order("sort_order"),
         client.from("user_program_assignments").select("user_id, program_id"),
+        client.from("coordinator_applicator_assignments").select("applicator_user_id").eq("coordinator_user_id", userId),
       ]);
       if (teamResult.error) throw new Error("No se pudieron cargar los equipos autorizados.");
       if (membershipResult.error) throw new Error("No se pudieron cargar las membresías de equipo.");
       if (profileResult.error) throw new Error("No se pudieron cargar los aplicadores de tus equipos.");
       if (programResult.error) throw new Error("No se pudieron cargar las rutas autorizadas.");
       if (assignmentResult.error) throw new Error("No se pudieron cargar las asignaciones actuales.");
+      if (coordinatorLinkResult.error) throw new Error("No se pudieron cargar los aplicadores asignados a tu nombre.");
 
       const loadedTeams = (teamResult.data ?? []).map((row: unknown): Team => {
         if (!isRecord(row) || typeof row.id !== "string" || typeof row.name !== "string") {
@@ -77,6 +81,14 @@ export function TeamAssignments({ userId }: { userId: string }) {
         ids.push(membership.teamId);
         teamIdsByUser.set(membership.userId, ids);
       }
+      const assignedApplicatorIds = new Set(
+        (coordinatorLinkResult.data ?? []).map((row: unknown) => {
+          if (!isRecord(row) || typeof row.applicator_user_id !== "string") {
+            throw new Error("Una asignación de coordinador tiene datos inválidos.");
+          }
+          return row.applicator_user_id;
+        }),
+      );
       const loadedMembers = (profileResult.data ?? []).map((row: unknown): TeamMember => {
         if (!isRecord(row) || typeof row.user_id !== "string") {
           throw new Error("Un aplicador tiene datos inválidos.");
@@ -86,6 +98,7 @@ export function TeamAssignments({ userId }: { userId: string }) {
           fullName: typeof row.full_name === "string" ? row.full_name : "",
           email: typeof row.email === "string" ? row.email : "",
           teamIds: teamIdsByUser.get(row.user_id) ?? [],
+          assignedToMe: assignedApplicatorIds.has(row.user_id),
         };
       }).filter((member) => member.teamIds.some((teamId) => ownTeamIds.has(teamId)));
       const loadedPrograms = (programResult.data ?? []).map((row: unknown): TeamProgram => {
@@ -152,12 +165,22 @@ export function TeamAssignments({ userId }: { userId: string }) {
       <div className="admin-heading">
         <div>
           <h2><UsersThreeIcon size={24} weight="duotone" aria-hidden="true" /> Mis equipos y rutas</h2>
-          <p>Asigna o retira rutas solo a aplicadores activos de tus equipos. Los permisos también se validan en Supabase.</p>
+          <p>Consulta todo tu equipo o filtra los aplicadores asignados a tu nombre; administra sus rutas individualmente.</p>
         </div>
         <button type="button" className="btn" onClick={() => void load()} disabled={loading}>Actualizar</button>
       </div>
       {error && <p className="msg err" role="alert">{error}</p>}
       {notice && <p className="msg" role="status">{notice}</p>}
+      {!loading && teams.length > 0 && (
+        <label className="admin-inline-check">
+          <input
+            type="checkbox"
+            checked={showAssignedOnly}
+            onChange={(event) => setShowAssignedOnly(event.target.checked)}
+          />
+          Mostrar solo mis aplicadores asignados ({members.filter((member) => member.assignedToMe).length})
+        </label>
+      )}
       {loading ? (
         <p className="hint" role="status">Cargando tus equipos…</p>
       ) : teams.length === 0 ? (
@@ -165,14 +188,20 @@ export function TeamAssignments({ userId }: { userId: string }) {
       ) : (
         teams.map((team) => {
           const teamPrograms = programsByTeam.get(team.id) ?? [];
-          const teamMembers = members.filter((member) => member.teamIds.includes(team.id));
+          const teamMembers = members.filter(
+            (member) => member.teamIds.includes(team.id) && (!showAssignedOnly || member.assignedToMe),
+          );
           return (
             <section className="team-assignment" key={team.id}>
               <h3>{team.name}</h3>
               {teamPrograms.length === 0 ? (
                 <p className="hint">El administrador debe asignarte al menos una aplicación para que puedas gestionar sus rutas.</p>
               ) : teamMembers.length === 0 ? (
-                <p className="hint">No hay aplicadores activos asignados a este equipo.</p>
+                <p className="hint">
+                  {showAssignedOnly
+                    ? "No hay aplicadores activos de este equipo asignados a tu nombre."
+                    : "No hay aplicadores activos asignados a este equipo."}
+                </p>
               ) : (
                 <div className="admin-table-wrap">
                   <table className="admin-table">
@@ -180,7 +209,11 @@ export function TeamAssignments({ userId }: { userId: string }) {
                     <tbody>
                       {teamMembers.map((member) => (
                         <tr key={member.userId}>
-                          <td>{member.fullName || "Sin nombre"}<small>{member.email}</small></td>
+                          <td>
+                            {member.fullName || "Sin nombre"}
+                            <small>{member.email}</small>
+                            {member.assignedToMe && <small>Asignado a ti en el Excel</small>}
+                          </td>
                           {teamPrograms.map((program) => {
                             const key = `${member.userId}:${program.id}`;
                             const isAssigned = assigned.has(key);

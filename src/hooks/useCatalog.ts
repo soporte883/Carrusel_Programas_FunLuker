@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Guide, Program } from "../types";
+import type { GuideQuizQuestion } from "../types";
 import type { UserRole } from "../modules/auth/authTypes";
 import { MOCK_PROGRAMS } from "../modules/programs/mockPrograms";
 import { MOCK_GUIDES } from "../modules/guides/mockGuides";
@@ -71,6 +72,28 @@ function parseRoles(value: unknown): UserRole[] {
   return value;
 }
 
+function parseQuizQuestions(value: unknown): GuideQuizQuestion[] {
+  if (!Array.isArray(value) || value.length > 2) {
+    throw new Error("Una guía contiene una cantidad inválida de preguntas de comprensión.");
+  }
+  return value.map((question) => {
+    if (!isRecord(question) || typeof question.prompt !== "string" || !question.prompt.trim() || !Array.isArray(question.options)) {
+      throw new Error("Una pregunta de comprensión tiene un formato inválido.");
+    }
+    const options: string[] = [];
+    for (const option of question.options) {
+      if (typeof option !== "string" || !option.trim()) {
+        throw new Error("Una pregunta de comprensión tiene una opción inválida.");
+      }
+      options.push(option);
+    }
+    if (options.length < 2 || options.length > 4) {
+      throw new Error("Cada pregunta de comprensión debe tener entre 2 y 4 opciones.");
+    }
+    return { prompt: question.prompt, options };
+  });
+}
+
 async function parseGuide(value: unknown): Promise<Guide> {
   if (!isRecord(value)) throw new Error("Supabase devolvió una guía con formato inválido.");
   const rawSteps = value.steps;
@@ -82,6 +105,7 @@ async function parseGuide(value: unknown): Promise<Guide> {
     throw new Error("Una guía del catálogo tiene equipos permitidos inválidos.");
   }
   if (typeof value.description !== "string") throw new Error("Una guía tiene una descripción inválida.");
+  const quizQuestions = parseQuizQuestions(value.quiz_questions);
 
   let videoUrl = optionalText(value, "video_external_url");
   const storagePath = optionalText(value, "video_storage_path");
@@ -109,6 +133,7 @@ async function parseGuide(value: unknown): Promise<Guide> {
     embedUrl: optionalText(value, "embed_url"),
     sourceLink: optionalText(value, "source_link"),
     coverUrl: optionalText(value, "cover_url"),
+    quizQuestions,
   };
 }
 
@@ -172,7 +197,7 @@ export function useCatalog(userId: string, role: UserRole, teamIds: string[]): C
       if (programs.length > 0) {
         const { data: rawGuides, error: guideError } = await requireSupabase()
           .from("guides")
-          .select("id, program_id, title, description, sort_order, steps, visible_to_roles, visible_to_teams, video_storage_path, video_external_url, embed_url, source_link, cover_url")
+          .select("id, program_id, title, description, sort_order, steps, visible_to_roles, visible_to_teams, video_storage_path, video_external_url, embed_url, source_link, cover_url, quiz_questions")
           .in("program_id", programs.map((program) => program.id))
           .order("sort_order");
         if (guideError) throw new Error("No se pudieron cargar las guías de tus aplicaciones.");

@@ -17,6 +17,11 @@ export interface Program {
   imageUrl?: string;
 }
 
+export interface GuideQuizQuestion {
+  prompt: string;
+  options: string[];
+}
+
 /** Una guía en video dentro de un programa (un elemento del carrusel de videos). */
 export interface Guide {
   id: string;
@@ -37,6 +42,8 @@ export interface Guide {
   allowedRoles: UserRole[];
   /** Equipos autorizados; lista vacía significa que todos los equipos pueden verla. */
   visibleToTeams: string[];
+  /** Preguntas de comprensión públicas; las respuestas correctas nunca se incluyen en el catálogo. */
+  quizQuestions: GuideQuizQuestion[];
 }
 
 /** Avance de visualización de un video para la persona actual. */

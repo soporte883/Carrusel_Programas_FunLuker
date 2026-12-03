@@ -18,6 +18,7 @@ const buildGuides = (programId: string, programName: string, seeds: readonly Gui
     order: index + 1,
     steps: pendingSteps(programName),
     visibleToTeams: seed.visibleToTeams ?? [],
+    quizQuestions: [],
   }));
 
 const FIELD_ROLES: UserRole[] = ["aplicador", "coordinador"];
@@ -122,48 +123,6 @@ const ALMERA_GUIDES: readonly GuideSeed[] = [
     title: "Usar filtros, orden y selección",
     description: "Guía de usabilidad de la plataforma web. Video pendiente.",
     allowedRoles: FIELD_ROLES,
-  },
-  {
-    id: "almera-atm-formativas",
-    title: "Formativas",
-    description: "Recorrido de las actividades formativas. Video pendiente.",
-    allowedRoles: FIELD_ROLES,
-    visibleToTeams: ["atm"],
-  },
-  {
-    id: "almera-atal-remediacion",
-    title: "Remediación",
-    description: "Recorrido del proceso de remediación. Video pendiente.",
-    allowedRoles: FIELD_ROLES,
-    visibleToTeams: ["atal"],
-  },
-  {
-    id: "almera-atal-kalulu",
-    title: "Kalulu",
-    description: "Recorrido de las funciones de Kalulu. Video pendiente.",
-    allowedRoles: FIELD_ROLES,
-    visibleToTeams: ["atal"],
-  },
-  {
-    id: "almera-atal-lectometros",
-    title: "Lectómetros",
-    description: "Recorrido de las funciones de Lectómetros. Video pendiente.",
-    allowedRoles: FIELD_ROLES,
-    visibleToTeams: ["atal"],
-  },
-  {
-    id: "almera-atal-eval-mul",
-    title: "Eval_Mul",
-    description: "Recorrido de las funciones de Eval_Mul. Video pendiente.",
-    allowedRoles: FIELD_ROLES,
-    visibleToTeams: ["atal"],
-  },
-  {
-    id: "almera-atal-formativa",
-    title: "Formativa",
-    description: "Recorrido de las actividades formativas. Video pendiente.",
-    allowedRoles: FIELD_ROLES,
-    visibleToTeams: ["atal"],
   },
 ];
 

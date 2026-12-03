@@ -28,6 +28,16 @@ create table if not exists public.team_memberships (
   assigned_at timestamptz not null default now(),
   primary key (user_id, team_id)
 );
+create table if not exists public.coordinator_applicator_assignments (
+  coordinator_user_id uuid not null references public.profiles(user_id) on delete cascade,
+  applicator_user_id uuid not null references public.profiles(user_id) on delete cascade,
+  assigned_by uuid references public.profiles(user_id) on delete set null,
+  assigned_at timestamptz not null default now(),
+  primary key (coordinator_user_id, applicator_user_id),
+  check (coordinator_user_id <> applicator_user_id)
+);
+create index if not exists coordinator_applicator_by_applicator_idx
+  on public.coordinator_applicator_assignments (applicator_user_id);
 alter table public.profiles add column if not exists email text;
 update public.profiles p
 set email = u.email
@@ -78,10 +88,29 @@ create table if not exists public.guides (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+alter table public.guides add column if not exists quiz_questions jsonb not null default '[]'::jsonb;
+alter table public.guides drop constraint if exists guides_quiz_questions_check;
+alter table public.guides add constraint guides_quiz_questions_check
+  check (jsonb_typeof(quiz_questions) = 'array' and jsonb_array_length(quiz_questions) <= 2);
 alter table public.guides add column if not exists visible_to_teams text[] not null default array[]::text[];
 alter table public.guides drop constraint if exists guides_visible_to_teams_check;
 alter table public.guides add constraint guides_visible_to_teams_check
   check (visible_to_teams <@ array['atal', 'atm']::text[]);
+create table if not exists public.guide_quiz_keys (
+  guide_id text primary key references public.guides(id) on delete cascade,
+  answers jsonb not null default '[]'::jsonb check (jsonb_typeof(answers) = 'array'),
+  updated_at timestamptz not null default now()
+);
+create table if not exists public.guide_quiz_results (
+  guide_id text not null references public.guides(id) on delete cascade,
+  user_id uuid not null references public.profiles(user_id) on delete cascade,
+  attempts integer not null default 0 check (attempts >= 0),
+  best_correct_count integer not null default 0 check (best_correct_count >= 0),
+  passed boolean not null default false,
+  last_attempt_at timestamptz,
+  completed_at timestamptz,
+  primary key (guide_id, user_id)
+);
 create table if not exists public.user_program_assignments (
   user_id uuid not null references public.profiles(user_id) on delete cascade,
   program_id text not null references public.programs(id) on delete cascade,
@@ -99,9 +128,12 @@ alter table public.admins enable row level security;
 alter table public.profiles enable row level security;
 alter table public.teams enable row level security;
 alter table public.team_memberships enable row level security;
+alter table public.coordinator_applicator_assignments enable row level security;
 alter table public.responsibles enable row level security;
 alter table public.programs enable row level security;
 alter table public.guides enable row level security;
+alter table public.guide_quiz_keys enable row level security;
+alter table public.guide_quiz_results enable row level security;
 alter table public.user_program_assignments enable row level security;
 
 create or replace function public.is_admin() returns boolean
@@ -194,6 +226,14 @@ using (user_id = auth.uid() or public.is_admin() or public.has_team_access(team_
 grant select on public.team_memberships to authenticated;
 revoke all on public.team_memberships from anon;
 
+drop policy if exists "coordinator_applicator_assignments_scoped_read" on public.coordinator_applicator_assignments;
+create policy "coordinator_applicator_assignments_scoped_read" on public.coordinator_applicator_assignments
+for select to authenticated
+using (public.is_admin() or coordinator_user_id = auth.uid());
+grant select on public.coordinator_applicator_assignments to authenticated;
+revoke all on public.coordinator_applicator_assignments from anon;
+revoke insert, update, delete on public.coordinator_applicator_assignments from authenticated;
+
 drop policy if exists "programs_assigned_read" on public.programs;
 create policy "programs_assigned_read" on public.programs for select to authenticated
 using (public.is_admin() or (is_active and public.has_program_access(id)));
@@ -229,6 +269,15 @@ create policy "guides_admin_write" on public.guides for all to authenticated
 using (public.is_admin()) with check (public.is_admin());
 grant select, insert, update, delete on public.guides to authenticated;
 revoke all on public.guides from anon;
+
+drop policy if exists "guide_quiz_keys_admin_read" on public.guide_quiz_keys;
+create policy "guide_quiz_keys_admin_read" on public.guide_quiz_keys for select to authenticated
+using (public.is_admin());
+drop policy if exists "guide_quiz_results_owner_read" on public.guide_quiz_results;
+create policy "guide_quiz_results_owner_read" on public.guide_quiz_results for select to authenticated
+using (user_id = auth.uid() or public.is_admin());
+revoke all on public.guide_quiz_keys, public.guide_quiz_results from public, anon, authenticated;
+grant select on public.guide_quiz_keys, public.guide_quiz_results to authenticated;
 
 drop policy if exists "assignments_self_or_admin_read" on public.user_program_assignments;
 create policy "assignments_self_or_admin_read" on public.user_program_assignments for select to authenticated
@@ -452,51 +501,21 @@ update public.guides
 set title = 'Solicitar apoyo en la Mesa de Ayudas'
 where id = 'mesa-solicitar-apoyo' and program_id = 'mesa';
 
-with almera_team_guides (id, title, description, team_id) as (
-  values
-    ('almera-atm-formativas', 'Formativas', 'Recorrido de las actividades formativas. Video pendiente de producción.', 'atm'),
-    ('almera-atal-remediacion', 'Remediación', 'Recorrido del proceso de remediación. Video pendiente de producción.', 'atal'),
-    ('almera-atal-kalulu', 'Kalulu', 'Recorrido de las funciones de Kalulu. Video pendiente de producción.', 'atal'),
-    ('almera-atal-lectometros', 'Lectómetros', 'Recorrido de las funciones de Lectómetros. Video pendiente de producción.', 'atal'),
-    ('almera-atal-eval-mul', 'Eval_Mul', 'Recorrido de las funciones de Eval_Mul. Video pendiente de producción.', 'atal'),
-    ('almera-atal-formativa', 'Formativa', 'Recorrido de las actividades formativas. Video pendiente de producción.', 'atal')
-),
-missing_guides as (
-  select
-    seed.*,
-    row_number() over (order by seed.id)::integer as sequence
-  from almera_team_guides seed
-  where not exists (
-    select 1
-    from public.guides existing
-    where existing.program_id = 'almera'
-      and lower(btrim(existing.title)) = lower(seed.title)
-      and (
-        cardinality(existing.visible_to_teams) = 0
-        or existing.visible_to_teams @> array[seed.team_id]
-      )
-  )
-),
-almera_order as (
-  select coalesce(max(sort_order), 0) as last_order
-  from public.guides
-  where program_id = 'almera'
-)
-insert into public.guides (
-  id, program_id, title, description, sort_order, steps, visible_to_roles, visible_to_teams, is_published
-)
-select
-  missing_guides.id,
-  'almera',
-  missing_guides.title,
-  missing_guides.description,
-  almera_order.last_order + missing_guides.sequence,
-  '["Procedimiento pendiente de validación con el equipo ALMERA."]'::jsonb,
-  array['aplicador', 'coordinador'],
-  array[missing_guides.team_id],
-  true
-from missing_guides, almera_order
-on conflict (id) do nothing;
+delete from public.guides
+where program_id = 'almera'
+  and (
+    id like 'almera-atm-%'
+    or id like 'almera-atal-%'
+    or lower(title) in (
+      'formativas', 'remediación', 'remediacion', 'kalulu',
+      'lectómetros', 'lectometros', 'eval_mul', 'formativa'
+    )
+  );
+
+update public.guides
+set visible_to_teams = array[]::text[],
+    updated_at = now()
+where program_id = 'almera';
 
 drop policy if exists "slides_read" on public.slides;
 create policy "slides_read" on public.slides for select to authenticated using (public.is_admin());
@@ -724,7 +743,17 @@ begin
     coalesce(previous_percent, 0),
     least(100, round((new.seconds / new.duration * 100)::numeric, 2)::real)
   );
-  new.completed := coalesce(previous_completed, false) or new.percent >= 90;
+  if jsonb_array_length(guide_row.quiz_questions) = 0 then
+    new.completed := coalesce(previous_completed, false) or new.percent >= 90;
+  else
+    select exists (
+      select 1
+      from public.guide_quiz_results quiz_result
+      where quiz_result.guide_id = guide_row.id
+        and quiz_result.user_id = new.user_id
+        and quiz_result.passed
+    ) into new.completed;
+  end if;
   new.updated_at := now();
   if new.completed then new.seconds := 0; end if;
   return new;
@@ -733,6 +762,282 @@ drop trigger if exists validate_guide_progress_before_write on public.progress;
 create trigger validate_guide_progress_before_write
 before insert or update on public.progress
 for each row execute function public.validate_guide_progress();
+
+create or replace function public.admin_save_guide_quiz(target_guide_id text, question_data jsonb)
+returns void
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  current_questions jsonb;
+  current_answers jsonb;
+  public_questions jsonb := '[]'::jsonb;
+  private_answers jsonb := '[]'::jsonb;
+  question_item jsonb;
+  option_item jsonb;
+  prompt_text text;
+  option_text text;
+  explanation_text text;
+  options_json jsonb;
+  answer_index integer;
+begin
+  if not public.is_admin() then
+    raise exception 'Solo un administrador puede configurar preguntas';
+  end if;
+  if question_data is null
+    or jsonb_typeof(question_data) is distinct from 'array'
+    or jsonb_array_length(question_data) > 2 then
+    raise exception 'La evaluación debe tener entre 0 y 2 preguntas';
+  end if;
+
+  select quiz_questions into current_questions
+  from public.guides where id = target_guide_id;
+  if not found then
+    raise exception 'La guía no existe';
+  end if;
+  select answers into current_answers
+  from public.guide_quiz_keys where guide_id = target_guide_id;
+  current_answers := coalesce(current_answers, '[]'::jsonb);
+
+  for question_item in
+    select value from jsonb_array_elements(question_data) as item(value)
+  loop
+    if jsonb_typeof(question_item) is distinct from 'object'
+      or jsonb_typeof(question_item -> 'prompt') is distinct from 'string'
+      or jsonb_typeof(question_item -> 'options') is distinct from 'array' then
+      raise exception 'Cada pregunta debe incluir un enunciado y una lista de opciones';
+    end if;
+    prompt_text := btrim(question_item ->> 'prompt');
+    if prompt_text = '' or length(prompt_text) > 1000 then
+      raise exception 'El enunciado de cada pregunta debe tener entre 1 y 1000 caracteres';
+    end if;
+    if jsonb_array_length(question_item -> 'options') < 2
+      or jsonb_array_length(question_item -> 'options') > 4 then
+      raise exception 'Cada pregunta debe tener entre 2 y 4 opciones';
+    end if;
+
+    options_json := '[]'::jsonb;
+    for option_item in
+      select value from jsonb_array_elements(question_item -> 'options') as option(value)
+    loop
+      if jsonb_typeof(option_item) is distinct from 'string' then
+        raise exception 'Las opciones deben ser texto';
+      end if;
+      option_text := btrim(option_item #>> '{}');
+      if option_text = '' or length(option_text) > 500 then
+        raise exception 'Cada opción debe tener entre 1 y 500 caracteres';
+      end if;
+      options_json := options_json || jsonb_build_array(option_text);
+    end loop;
+
+    if coalesce(question_item ->> 'correctOption', '') !~ '^[0-3]$' then
+      raise exception 'Selecciona una respuesta correcta válida para cada pregunta';
+    end if;
+    answer_index := (question_item ->> 'correctOption')::integer;
+    if answer_index >= jsonb_array_length(options_json) then
+      raise exception 'La respuesta correcta no coincide con las opciones de la pregunta';
+    end if;
+    explanation_text := btrim(coalesce(question_item ->> 'explanation', ''));
+    if length(explanation_text) > 1000 then
+      raise exception 'La explicación no puede superar 1000 caracteres';
+    end if;
+
+    public_questions := public_questions || jsonb_build_array(jsonb_build_object(
+      'prompt', prompt_text,
+      'options', options_json
+    ));
+    private_answers := private_answers || jsonb_build_array(jsonb_build_object(
+      'correctOption', answer_index,
+      'explanation', explanation_text
+    ));
+  end loop;
+
+  if current_questions is distinct from public_questions or current_answers is distinct from private_answers then
+    update public.guides
+    set quiz_questions = public_questions, updated_at = now()
+    where id = target_guide_id;
+
+    if jsonb_array_length(private_answers) = 0 then
+      delete from public.guide_quiz_keys where guide_id = target_guide_id;
+    else
+      insert into public.guide_quiz_keys (guide_id, answers, updated_at)
+      values (target_guide_id, private_answers, now())
+      on conflict (guide_id) do update
+      set answers = excluded.answers, updated_at = excluded.updated_at;
+    end if;
+
+    delete from public.guide_quiz_results where guide_id = target_guide_id;
+    update public.progress
+    set completed = false, updated_at = now()
+    where slide_id = target_guide_id and completed;
+  end if;
+end $$;
+
+create or replace function public.submit_guide_quiz(target_guide_id text, selected_options jsonb)
+returns jsonb
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  guide_row public.guides%rowtype;
+  private_answers jsonb;
+  answer_item jsonb;
+  selected_item jsonb;
+  feedback jsonb := '[]'::jsonb;
+  question_count integer;
+  question_index integer;
+  selected_index integer;
+  expected_index integer;
+  correct_count integer := 0;
+  recorded_percent real;
+  already_passed boolean := false;
+  did_pass boolean;
+begin
+  if auth.uid() is null or public.current_user_role() is null then
+    raise exception 'Debes iniciar sesión para responder la comprobación';
+  end if;
+
+  select * into guide_row
+  from public.guides
+  where id = target_guide_id and is_published
+  for share;
+  if not found then
+    raise exception 'La guía no está disponible';
+  end if;
+
+  if not public.is_admin() and (
+    not (
+      guide_row.visible_to_roles @> array[public.current_user_role()]
+      or (
+        public.current_user_role() = 'coordinador'
+        and guide_row.visible_to_roles @> array['aplicador']
+      )
+    )
+    or not public.has_program_access(guide_row.program_id)
+    or (
+      cardinality(guide_row.visible_to_teams) > 0
+      and not exists (
+        select 1 from unnest(guide_row.visible_to_teams) as visible_team(team_id)
+        where public.is_team_member(visible_team.team_id)
+      )
+    )
+  ) then
+    raise exception 'No tienes permiso para responder esta comprobación';
+  end if;
+
+  question_count := jsonb_array_length(guide_row.quiz_questions);
+  if question_count = 0 then
+    raise exception 'Esta guía no tiene una comprobación configurada';
+  end if;
+  if selected_options is null or jsonb_typeof(selected_options) is distinct from 'array' then
+    raise exception 'Debes responder todas las preguntas';
+  end if;
+  if jsonb_array_length(selected_options) <> question_count then
+    raise exception 'Debes responder todas las preguntas';
+  end if;
+
+  select percent into recorded_percent
+  from public.progress
+  where user_id = auth.uid() and slide_id = target_guide_id;
+  if not found or recorded_percent < 90 then
+    raise exception 'Debes ver al menos el 90 por ciento del video antes de responder';
+  end if;
+
+  if not public.is_admin() and exists (
+    select 1
+    from public.guides previous_guide
+    where previous_guide.program_id = guide_row.program_id
+      and previous_guide.is_published
+      and (
+        previous_guide.visible_to_roles @> array[public.current_user_role()]
+        or (
+          public.current_user_role() = 'coordinador'
+          and previous_guide.visible_to_roles @> array['aplicador']
+        )
+      )
+      and (
+        cardinality(previous_guide.visible_to_teams) = 0
+        or exists (
+          select 1
+          from unnest(previous_guide.visible_to_teams) as visible_team(team_id)
+          where public.is_team_member(visible_team.team_id)
+        )
+      )
+      and previous_guide.sort_order < guide_row.sort_order
+      and not exists (
+        select 1 from public.progress previous_progress
+        where previous_progress.user_id = auth.uid()
+          and previous_progress.slide_id = previous_guide.id
+          and previous_progress.completed
+      )
+  ) then
+    raise exception 'Completa las guías anteriores para responder esta comprobación';
+  end if;
+
+  select answers into private_answers
+  from public.guide_quiz_keys
+  where guide_id = target_guide_id;
+  if private_answers is null or jsonb_array_length(private_answers) <> question_count then
+    raise exception 'La clave de respuestas de esta guía no está configurada correctamente';
+  end if;
+
+  for question_index in 0..question_count - 1 loop
+    selected_item := selected_options -> question_index;
+    if jsonb_typeof(selected_item) is distinct from 'number'
+      or coalesce(selected_item #>> '{}', '') !~ '^[0-3]$' then
+      raise exception 'Una de las respuestas seleccionadas no es válida';
+    end if;
+    selected_index := (selected_item #>> '{}')::integer;
+    answer_item := private_answers -> question_index;
+    expected_index := (answer_item ->> 'correctOption')::integer;
+    if selected_index >= jsonb_array_length(guide_row.quiz_questions -> question_index -> 'options') then
+      raise exception 'Una de las respuestas seleccionadas no existe';
+    end if;
+    if selected_index = expected_index then
+      correct_count := correct_count + 1;
+    end if;
+    feedback := feedback || jsonb_build_array(jsonb_build_object(
+      'correct', selected_index = expected_index,
+      'explanation', coalesce(answer_item ->> 'explanation', '')
+    ));
+  end loop;
+
+  select passed into already_passed
+  from public.guide_quiz_results
+  where guide_id = target_guide_id and user_id = auth.uid();
+  already_passed := coalesce(already_passed, false);
+  did_pass := already_passed or correct_count >= 1;
+
+  insert into public.guide_quiz_results (
+    guide_id, user_id, attempts, best_correct_count, passed, last_attempt_at, completed_at
+  ) values (
+    target_guide_id,
+    auth.uid(),
+    1,
+    correct_count,
+    did_pass,
+    now(),
+    case when did_pass then now() else null end
+  )
+  on conflict (guide_id, user_id) do update
+  set attempts = public.guide_quiz_results.attempts + 1,
+      best_correct_count = greatest(public.guide_quiz_results.best_correct_count, excluded.best_correct_count),
+      passed = public.guide_quiz_results.passed or excluded.passed,
+      last_attempt_at = excluded.last_attempt_at,
+      completed_at = coalesce(public.guide_quiz_results.completed_at, excluded.completed_at);
+
+  update public.progress
+  set completed = did_pass, updated_at = now()
+  where user_id = auth.uid() and slide_id = target_guide_id;
+
+  return jsonb_build_object(
+    'passed', did_pass,
+    'correct_count', correct_count,
+    'total', question_count,
+    'feedback', feedback
+  );
+end $$;
+
+revoke all on function public.admin_save_guide_quiz(text, jsonb) from public, anon;
+grant execute on function public.admin_save_guide_quiz(text, jsonb) to authenticated;
+revoke all on function public.submit_guide_quiz(text, jsonb) from public, anon;
+grant execute on function public.submit_guide_quiz(text, jsonb) to authenticated;
 
 drop policy if exists "visits_ins" on public.visits;
 create policy "visits_ins" on public.visits for insert to authenticated
@@ -765,9 +1070,15 @@ revoke all on public.visits from anon;
 create or replace function public.only_corp_email() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  if lower(split_part(coalesce(new.email, ''), '@', 2)) not in ('cpdcaldas.org', 'fundacionluker.org.co', 'gmail.com')
+  if lower(split_part(coalesce(new.email, ''), '@', 2)) not in (
+      'cpdcaldas.org',
+      'fundacionluker.org.co',
+      'funluker.org',
+      'funluker.org.co',
+      'gmail.com'
+    )
     or coalesce(new.email, '') !~ '^[^@[:space:]]+@[^@[:space:]]+$' then
-    raise exception 'Usa un correo de @cpdcaldas.org, @fundacionluker.org.co o @gmail.com';
+    raise exception 'Usa un correo de @cpdcaldas.org, @fundacionluker.org.co, @funluker.org, @funluker.org.co o @gmail.com';
   end if;
   return new;
 end $$;

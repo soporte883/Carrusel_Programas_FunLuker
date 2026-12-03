@@ -9,8 +9,9 @@ Portal responsive de formación construido con React, TypeScript, Vite y Supabas
 - Inicio/cierre de sesión por correo y contraseña, recuperación y cambio de contraseña con Supabase Auth. No hay autorregistro desde el portal.
 - Roles `admin`, `coordinador` y `aplicador`; equipos ATAL (Lenguaje) y ATM (Matemáticas) como membresías, no como programas visibles; rutas asignadas y protegidas por RLS.
 - Catálogo y progreso compartidos desde Supabase cuando está configurado; demo local sin Supabase solo para desarrollo.
-- Guías secuenciales: la siguiente guía se desbloquea al completar la anterior. Se completa al registrar al menos el 90 % del video.
-- Administración de aplicaciones, guías, pasos, publicación y videos. Los videos pueden subirse al bucket privado `videos` (MP4/WebM hasta 50 MB) o enlazarse desde YouTube, Vimeo o una URL HTTPS MP4/WebM.
+- Guías secuenciales: la siguiente guía se desbloquea al completar la anterior. Sin cuestionario, se completa al registrar al menos el 90 % del video; si la guía tiene preguntas, requiere además aprobar la comprobación.
+- Comprobación opcional de 1–2 preguntas por guía: se habilita tras ver el 90 % del video, aprueba con al menos una respuesta correcta y permite intentos ilimitados. Las respuestas correctas se guardan en una tabla privada y se validan en una función SQL; el catálogo solo entrega preguntas y opciones.
+- Administración de aplicaciones, guías, pasos, preguntas de comprensión, publicación y videos. Los videos pueden subirse al bucket privado `videos` (MP4/WebM hasta 50 MB) o enlazarse desde YouTube, Vimeo o una URL HTTPS MP4/WebM.
 - Administración de cuentas, roles, equipos, rutas, activación y recuperación de contraseña mediante la Edge Function `manage-users`.
 - Los coordinadores gestionan aplicadores y rutas solo dentro de sus equipos autorizados.
 - Seguimiento por usuario/guía, filtros por equipo/programa, última actividad y descarga CSV compatible con Excel.
@@ -59,9 +60,9 @@ npm run build
 
 ## Preparar Supabase
 
-Primero usa un proyecto de **pruebas** y respalda cualquier base que ya tenga datos. La configuración permite `cpdcaldas.org`, `fundacionluker.org.co` y, temporalmente, `gmail.com`. El autorregistro debe permanecer desactivado; las cuentas Gmail solo se crean desde la administración por un administrador autenticado. No ejecutes el SQL contra producción sin revisión y respaldo.
+Primero usa un proyecto de **pruebas** y respalda cualquier base que ya tenga datos. La configuración permite `cpdcaldas.org`, `fundacionluker.org.co`, `funluker.org`, `funluker.org.co` y, temporalmente, `gmail.com`. El autorregistro debe permanecer desactivado; las cuentas Gmail solo se crean desde la administración por un administrador autenticado. No ejecutes el SQL contra producción sin revisión y respaldo.
 
-1. Revisa las políticas y ejecuta `supabase/setup.sql` desde el SQL Editor del proyecto correcto. Crea/actualiza tablas, RLS, Storage, equipos ATAL/ATM y las tres rutas visibles. Migra las antiguas guías ATAL/ATM a ALMERA con visibilidad por equipo, y convierte sus asignaciones para que las personas conserven acceso a SISPAR, ALMERA y Mesa de Ayudas. Conserva los registros de avance históricos.
+1. Revisa las políticas y ejecuta `supabase/setup.sql` desde el SQL Editor del proyecto correcto. Crea/actualiza tablas, RLS, Storage, equipos ATAL/ATM y las tres rutas visibles. Las guías antiguas con nombre específico de ATM/ATAL se retiran de ALMERA y las guías restantes quedan comunes a ambos equipos; las asignaciones antiguas `atal`/`atm` se convierten en acceso a SISPAR, ALMERA y Mesa de Ayudas. Conserva los registros de avance históricos.
 2. En Supabase Auth, desactiva el autorregistro y configura el proveedor de correo, SMTP y las URLs de redirección/recuperación del portal.
 3. Crea el primer usuario administrador desde un canal confiable, confirma su UUID y asígnale el rol en SQL Editor:
 
@@ -77,7 +78,7 @@ Primero usa un proyecto de **pruebas** y respalda cualquier base que ya tenga da
    ```dotenv
    VITE_SUPABASE_URL=https://TU-PROYECTO.supabase.co
    VITE_SUPABASE_ANON_KEY=TU_ANON_KEY_PUBLICA
-   VITE_ALLOWED_DOMAINS=cpdcaldas.org,fundacionluker.org.co,gmail.com
+   VITE_ALLOWED_DOMAINS=cpdcaldas.org,fundacionluker.org.co,funluker.org,funluker.org.co,gmail.com
    ```
 
    `VITE_ALLOWED_DOMAINS` acepta una lista separada por comas y solo mejora la validación de interfaz; la protección real también está en SQL y la Edge Function. No pongas `service_role` ni otros secretos en variables `VITE_*`.
@@ -86,12 +87,14 @@ Primero usa un proyecto de **pruebas** y respalda cualquier base que ya tenga da
    ```powershell
    supabase login
    supabase link --project-ref TU_PROJECT_REF
-   supabase secrets set APP_BASE_URL=https://TU-PORTAL CORPORATE_DOMAINS=cpdcaldas.org,fundacionluker.org.co,gmail.com
+   supabase secrets set APP_BASE_URL=https://TU-PORTAL CORPORATE_DOMAINS=cpdcaldas.org,fundacionluker.org.co,funluker.org,funluker.org.co,gmail.com
    supabase functions deploy manage-users
    ```
 
    Comprueba en Supabase que `SUPABASE_URL`, `SUPABASE_ANON_KEY` y `SUPABASE_SERVICE_ROLE_KEY` estén disponibles para la Edge Function. La clave `service_role` solo puede residir en el entorno seguro del servidor.
-6. Desde Usuarios y aplicaciones, asigna equipo y rutas a coordinadores/aplicadores. Valida ambos equipos y los tres roles antes de cargar información real.
+6. Desde Usuarios y aplicaciones, asigna equipo y rutas a coordinadores/aplicadores. La carga masiva lee la primera hoja y admite `Asesor`, `Tutor` y `Coordinador`; las filas activas con correo y equipo válidos se pueden importar juntas. Crea primero a los coordinadores y luego enlaza cada aplicador con `coordinador_aplicacion` (la coincidencia de nombre debe ser única). Un coordinador importado queda autorizado para gestionar SISPAR, ALMERA y Mesa de Ayudas; eso no asigna automáticamente esas rutas a los aplicadores. En “Mis equipos y rutas” ve todo su equipo o filtra sus aplicadores asignados y activa/retira rutas individualmente. Valida ambos equipos y los tres roles antes de cargar información real.
+
+En Administración → Aplicaciones y contenido, edita una guía y añade hasta dos preguntas. Escribe entre 2 y 4 opciones y marca la respuesta correcta; la explicación es opcional. Al guardar, cualquier cambio en las preguntas reinicia los intentos y la aprobación previa de esa guía para que el nuevo contenido se vuelva a validar. Las guías sin preguntas mantienen el avance actual del 90 %.
 
 ## Política de videos y datos
 
@@ -102,6 +105,7 @@ SISPAR puede manejar datos de niños: usa únicamente datos ficticios en guiones
 ## Límites pendientes antes del lanzamiento
 
 - El SQL, las políticas RLS y `manage-users` todavía requieren ejecución y prueba en un proyecto Supabase de pruebas; este repositorio no está conectado a una instancia.
+- La comprobación de comprensión requiere volver a ejecutar el `setup.sql` actualizado en staging; las preguntas no se activan en Supabase hasta aplicar esa actualización.
 - No se han cargado ni aprobado videos reales. Los equipos responsables deben validar los procedimientos y reemplazar los pasos provisionales.
 - El avance se calcula a partir de eventos informados por el reproductor/cliente; el umbral del 90 % no es una certificación resistente a manipulación.
 - Faltan pruebas integrales con cuentas de cada rol, móvil, flujos de correo, RLS, creación/desactivación de usuarios, progreso y reporte.
@@ -109,7 +113,7 @@ SISPAR puede manejar datos de niños: usa únicamente datos ficticios en guiones
 
 No habilites usuarios reales hasta completar estos pasos y revisar la privacidad con las áreas responsables.
 
-Si se deja de permitir Gmail, retira `gmail.com` de `VITE_ALLOWED_DOMAINS`, del secreto `CORPORATE_DOMAINS` y de `only_corp_email()` en el SQL, y vuelve a compilar/desplegar en staging. Supabase Auth no vuelve a validar automáticamente las cuentas que ya existan.
+Si se deja de permitir Gmail, retira `gmail.com` de `VITE_ALLOWED_DOMAINS`, del secreto `CORPORATE_DOMAINS` y de `only_corp_email()` en el SQL, y vuelve a compilar/desplegar en staging. Supabase Auth no vuelve a validar automáticamente las cuentas que ya existan. Los dominios `hotmail.com` y `seedsforprogress.org` no están autorizados.
 
 Si ya habías ejecutado una versión anterior del SQL, vuelve a ejecutar el `setup.sql` actualizado en staging para crear equipos y permisos, configura el secreto `CORPORATE_DOMAINS` y redespliega `manage-users`. Actualiza también las variables del hosting y reconstruye el frontend.
 

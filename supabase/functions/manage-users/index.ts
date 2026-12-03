@@ -10,6 +10,7 @@ interface UserRequest {
   role?: UserRole;
   active?: boolean;
   programIds?: string[];
+  coordinatorName?: string;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -17,6 +18,21 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 const isRole = (value: unknown): value is UserRole =>
   value === "admin" || value === "aplicador" || value === "coordinador";
+
+const normalizePersonName = (value: string): string =>
+  value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .trim()
+    .replace(/\s+/g, " ");
+
+const coordinatorNameMatches = (reference: string, candidate: string): boolean => {
+  const referenceTokens = normalizePersonName(reference).split(" ").filter(Boolean);
+  const candidateTokens = new Set(normalizePersonName(candidate).split(" ").filter(Boolean));
+  return referenceTokens.length > 0 && referenceTokens.every((token) => candidateTokens.has(token));
+};
 
 const json = (body: Record<string, unknown>, status: number, headers: HeadersInit) =>
   new Response(JSON.stringify(body), {
@@ -49,7 +65,13 @@ Deno.serve(async (request: Request) => {
       .split(",")
       .map((domain) => domain.trim().replace(/^@/, "").toLowerCase())
       .filter(Boolean);
-    const requiredDomains = ["cpdcaldas.org", "fundacionluker.org.co", "gmail.com"];
+    const requiredDomains = [
+      "cpdcaldas.org",
+      "fundacionluker.org.co",
+      "funluker.org",
+      "funluker.org.co",
+      "gmail.com",
+    ];
     if (!url || !anonKey || !serviceRoleKey || requiredDomains.some((domain) => !allowedDomains.includes(domain))) {
       return json({ error: "La función no tiene configuradas todas sus variables seguras." }, 500, corsHeaders);
     }
@@ -97,6 +119,9 @@ Deno.serve(async (request: Request) => {
     if (teamIds !== undefined && (!Array.isArray(teamIds) || teamIds.some((id) => typeof id !== "string"))) {
       return json({ error: "La lista de equipos no es válida." }, 400, corsHeaders);
     }
+    if (payload.coordinatorName !== undefined && typeof payload.coordinatorName !== "string") {
+      return json({ error: "El nombre del coordinador asignado no es válido." }, 400, corsHeaders);
+    }
 
     if (action === "create") {
       const email = typeof payload.email === "string" ? payload.email.trim().toLowerCase() : "";
@@ -138,6 +163,60 @@ Deno.serve(async (request: Request) => {
           return json({ error: "La cuenta se creó, pero no se pudo asignar el acceso ni limpiar el registro. Contacta soporte." }, 500, corsHeaders);
         }
         return json({ error: "No se pudo asignar el rol y las aplicaciones; la creación se revirtió." }, 400, corsHeaders);
+      }
+
+      const coordinatorName = typeof payload.coordinatorName === "string" ? payload.coordinatorName.trim() : "";
+      if (payload.role === "aplicador" && coordinatorName) {
+        const rollback = async (message: string) => {
+          const { error: cleanupError } = await serviceClient.auth.admin.deleteUser(created.user.id);
+          if (cleanupError) {
+            console.error("New account cleanup failed after coordinator link error", cleanupError);
+            return json(
+              { error: "La cuenta se creó, pero no se pudo asignar su coordinador ni limpiar el registro. Contacta soporte." },
+              500,
+              corsHeaders,
+            );
+          }
+          return json({ error: message }, 400, corsHeaders);
+        };
+        const { data: coordinatorProfiles, error: coordinatorsError } = await serviceClient
+          .from("profiles")
+          .select("user_id, full_name")
+          .eq("role", "coordinador")
+          .eq("active", true);
+        if (coordinatorsError) {
+          return await rollback("No se pudieron verificar los coordinadores activos.");
+        }
+        const matches = (coordinatorProfiles ?? []).filter(
+          (profile) => typeof profile.full_name === "string" && coordinatorNameMatches(coordinatorName, profile.full_name),
+        );
+        if (matches.length !== 1) {
+          return await rollback(
+            matches.length === 0
+              ? "No se encontró una cuenta activa para el coordinador indicado en el Excel."
+              : "El nombre del coordinador indicado coincide con varias cuentas activas.",
+          );
+        }
+
+        const coordinatorUserId = matches[0].user_id;
+        const [coordinatorTeams, applicatorTeams] = await Promise.all([
+          serviceClient.from("team_memberships").select("team_id").eq("user_id", coordinatorUserId),
+          serviceClient.from("team_memberships").select("team_id").eq("user_id", created.user.id),
+        ]);
+        if (coordinatorTeams.error || applicatorTeams.error) {
+          return await rollback("No se pudieron verificar los equipos del coordinador y del aplicador.");
+        }
+        const coordinatorTeamIds = new Set((coordinatorTeams.data ?? []).map((membership) => membership.team_id));
+        if (!(applicatorTeams.data ?? []).some((membership) => coordinatorTeamIds.has(membership.team_id))) {
+          return await rollback("El aplicador y su coordinador deben pertenecer al mismo equipo.");
+        }
+
+        const { error: linkError } = await serviceClient.from("coordinator_applicator_assignments").insert({
+          coordinator_user_id: coordinatorUserId,
+          applicator_user_id: created.user.id,
+          assigned_by: callerData.user.id,
+        });
+        if (linkError) return await rollback("No se pudo guardar la asignación del aplicador a su coordinador.");
       }
 
       const { error: resetError } = await publicClient.auth.resetPasswordForEmail(email, { redirectTo: appBaseUrl });

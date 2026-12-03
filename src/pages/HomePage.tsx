@@ -61,7 +61,7 @@ export function HomePage({ catalog, progress, onOpenProgram }: HomePageProps) {
           return <ProgramCard program={program} guides={guides} completedGuides={completed} />;
         }}
       />
-      <p className="hint">Usa las flechas o los puntos para recorrer los programas; selecciona una tarjeta para entrar.</p>
+      <p className="hint">Explora las tarjetas tipo Reels: el carrusel avanza solo, también puedes deslizar o usar las flechas.</p>
 
       <details className="how">
         <summary>¿Primera vez? Aprende cómo usar este carrusel</summary>

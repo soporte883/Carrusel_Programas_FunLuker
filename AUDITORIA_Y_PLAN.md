@@ -24,7 +24,7 @@ Estas rutas son capacitación dentro del portal. No se implementan las operacion
 - `npm run build`: TypeScript y compilación Vite completados correctamente después de los cambios actuales.
 - Catálogo de guías mock y semillas SQL coinciden en identificadores, roles y las tres aplicaciones.
 - El script SQL y la Edge Function **no** se han aplicado/probado contra un proyecto Supabase. Requieren revisión en staging; no hay credenciales ni proyecto vinculados.
-- No se ha desplegado `manage-users`, ejecutado pruebas de RLS ni realizado el piloto. SQL, cliente y función contemplan `cpdcaldas.org`, `fundacionluker.org.co` y `gmail.com` temporalmente; la configuración debe probarse en staging.
+- No se ha desplegado `manage-users`, ejecutado pruebas de RLS ni realizado el piloto. SQL, cliente y función contemplan `cpdcaldas.org`, `fundacionluker.org.co`, `funluker.org`, `funluker.org.co` y `gmail.com` temporalmente; la configuración debe probarse en staging.
 
 ## Riesgos y pendientes antes del piloto/lanzamiento
 

@@ -16,10 +16,21 @@ interface ProgramPageProps {
   guides: readonly Guide[];
   progress: ProgressMap;
   onReport: ProgressReporter;
+  onVerifyQuizEligibility: (guideId: string) => Promise<void>;
+  onQuizCompleted: (guideId: string) => void;
   onBack: () => void;
 }
 
-export function ProgramPage({ program, role, guides, progress, onReport, onBack }: ProgramPageProps) {
+export function ProgramPage({
+  program,
+  role,
+  guides,
+  progress,
+  onReport,
+  onVerifyQuizEligibility,
+  onQuizCompleted,
+  onBack,
+}: ProgramPageProps) {
   const [openIndex, setOpenIndex] = useState<number | null>(null);
   const closeGuide = useCallback(() => setOpenIndex(null), []);
   const completed = guides.filter((guide) => isVideoCompleted(progress[guide.id])).length;
@@ -51,11 +62,12 @@ export function ProgramPage({ program, role, guides, progress, onReport, onBack 
             position={index + 1}
             total={guides.length}
             percent={Math.round(progress[guide.id]?.percent ?? 0)}
+            completed={isVideoCompleted(progress[guide.id])}
             unlocked={isGuideUnlocked(guides, index, progress, role)}
           />
         )}
       />
-      <p className="hint">Toca una tarjeta para abrir la guía y consultar el avance del video.</p>
+      <p className="hint">Desliza las tarjetas tipo Reels o deja que avancen solas; toca una guía para abrirla.</p>
 
       {openIndex !== null && (
         <ModalOverlay onClose={closeGuide}>
@@ -66,6 +78,8 @@ export function ProgramPage({ program, role, guides, progress, onReport, onBack 
             index={Math.min(openIndex, guides.length - 1)}
             progress={progress}
             onReport={onReport}
+            onVerifyQuizEligibility={onVerifyQuizEligibility}
+            onQuizCompleted={onQuizCompleted}
             onIndexChange={navigateTo}
             onClose={closeGuide}
           />

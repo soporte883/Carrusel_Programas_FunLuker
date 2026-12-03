@@ -1,4 +1,10 @@
-const DEFAULT_CORPORATE_DOMAINS = ["cpdcaldas.org", "fundacionluker.org.co", "gmail.com"];
+const DEFAULT_CORPORATE_DOMAINS = [
+  "cpdcaldas.org",
+  "fundacionluker.org.co",
+  "funluker.org",
+  "funluker.org.co",
+  "gmail.com",
+];
 
 export const CORPORATE_DOMAINS = (import.meta.env.VITE_ALLOWED_DOMAINS ?? "")
   .split(",")

@@ -7,6 +7,7 @@ import type { UserRole } from "../auth/authTypes";
 import { ProgressBar } from "../../components/ui/ProgressBar";
 import { withCssVars } from "../../utils/cssVars";
 import { COMPLETION_THRESHOLD, isGuideUnlocked, isVideoCompleted } from "../progress/constants";
+import { GuideQuiz } from "./GuideQuiz";
 import { VideoPlayer } from "./VideoPlayer";
 
 interface GuideModalProps {
@@ -16,12 +17,25 @@ interface GuideModalProps {
   index: number;
   progress: ProgressMap;
   onReport: ProgressReporter;
+  onVerifyQuizEligibility: (guideId: string) => Promise<void>;
+  onQuizCompleted: (guideId: string) => void;
   onIndexChange: (index: number) => void;
   onClose: () => void;
 }
 
 /** Ventana con el video de la guía, su avance y la lista de guías del programa. */
-export function GuideModal({ program, role, guides, index, progress, onReport, onIndexChange, onClose }: GuideModalProps) {
+export function GuideModal({
+  program,
+  role,
+  guides,
+  index,
+  progress,
+  onReport,
+  onVerifyQuizEligibility,
+  onQuizCompleted,
+  onIndexChange,
+  onClose,
+}: GuideModalProps) {
   const guide = guides[index];
 
   useEffect(() => {
@@ -82,9 +96,20 @@ export function GuideModal({ program, role, guides, index, progress, onReport, o
               <small className={isVideoCompleted(mine) ? "complete" : ""}>
                 {isVideoCompleted(mine)
                   ? "Guía completada"
-                  : `Se completa al ver el ${COMPLETION_THRESHOLD} % del video.`}
+                  : guide.quizQuestions.length > 0 && percent >= COMPLETION_THRESHOLD
+                    ? "Video visto. Responde la comprobación para completar la guía."
+                    : `Se completa al ver el ${COMPLETION_THRESHOLD} % del video${guide.quizQuestions.length ? " y aprobar la comprobación" : ""}.`}
               </small>
             </div>
+            <GuideQuiz
+              key={guide.id}
+              guideId={guide.id}
+              questions={guide.quizQuestions}
+              percent={percent}
+              completed={isVideoCompleted(mine)}
+              beforeSubmit={() => onVerifyQuizEligibility(guide.id)}
+              onPassed={() => onQuizCompleted(guide.id)}
+            />
             <div className="gnav">
               <button type="button" className="btn" disabled={index === 0} onClick={() => onIndexChange(index - 1)}>
                 <CaretLeftIcon size={18} aria-hidden="true" /> Anterior
@@ -117,6 +142,8 @@ export function GuideModal({ program, role, guides, index, progress, onReport, o
                 ? "Bloqueada"
                 : isVideoCompleted(itemProgress)
                 ? "Completada"
+                : item.quizQuestions.length > 0 && itemPercent >= COMPLETION_THRESHOLD
+                  ? "Comprobación pendiente"
                 : itemPercent
                   ? `En progreso · ${itemPercent} %`
                   : item.videoUrl || item.embedUrl

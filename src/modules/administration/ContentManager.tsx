@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import type { Guide, Program, ProgramIconKey } from "../../types";
+import type { Guide, GuideQuizQuestion, Program, ProgramIconKey } from "../../types";
 import type { UserRole } from "../auth/authTypes";
 import { isSupabaseConfigured, requireSupabase } from "../../services/supabase";
 import { toEmbedUrl } from "../../utils/video";
@@ -21,6 +21,7 @@ interface GuideForm {
   description: string;
   order: number;
   stepsText: string;
+  quizQuestions: QuizQuestionDraft[];
   allowedRoles: UserRole[];
   visibleToTeams: string[];
   videoInput: string;
@@ -30,6 +31,24 @@ interface GuideForm {
   file: File | null;
   oldStoragePath?: string;
 }
+
+interface QuizQuestionDraft extends GuideQuizQuestion {
+  correctOption: number;
+  explanation: string;
+}
+
+interface ContentGuide extends Guide {
+  isPublished: boolean;
+  storagePath?: string;
+  quizDrafts: QuizQuestionDraft[];
+}
+
+const emptyQuizQuestion = (): QuizQuestionDraft => ({
+  prompt: "",
+  options: ["", ""],
+  correctOption: 0,
+  explanation: "",
+});
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -59,11 +78,12 @@ function parseProgram(value: unknown): Program & { sortOrder: number; isActive: 
   };
 }
 
-function parseGuide(value: unknown): Guide & { isPublished: boolean; storagePath?: string } {
+function parseGuide(value: unknown, answerKeys: QuizQuestionDraft[] = []): ContentGuide {
   if (!isRecord(value)) throw new Error("Supabase devolvió una guía con formato inválido.");
   const roles = value.visible_to_roles;
   const teams = value.visible_to_teams;
   const steps = value.steps;
+  const rawQuizQuestions = value.quiz_questions;
   if (
     typeof value.id !== "string" ||
     typeof value.program_id !== "string" ||
@@ -76,9 +96,39 @@ function parseGuide(value: unknown): Guide & { isPublished: boolean; storagePath
     roles.some((role) => role !== "admin" && role !== "aplicador" && role !== "coordinador") ||
     !Array.isArray(teams) ||
     teams.some((team) => team !== "atal" && team !== "atm") ||
+    !Array.isArray(rawQuizQuestions) ||
+    rawQuizQuestions.length > 2 ||
+    rawQuizQuestions.some((question) =>
+      !isRecord(question) ||
+      typeof question.prompt !== "string" ||
+      !question.prompt.trim() ||
+      !Array.isArray(question.options) ||
+      question.options.length < 2 ||
+      question.options.length > 4 ||
+      question.options.some((option) => typeof option !== "string" || !option.trim()),
+    ) ||
     typeof value.is_published !== "boolean"
   ) {
     throw new Error("Supabase devolvió una guía con campos inválidos.");
+  }
+  const quizQuestions: GuideQuizQuestion[] = rawQuizQuestions.map((question) => {
+    if (
+      !isRecord(question) ||
+      !Array.isArray(question.options) ||
+      question.options.some((option) => typeof option !== "string" || !option.trim()) ||
+      typeof question.prompt !== "string"
+    ) {
+      throw new Error("Una pregunta de comprensión tiene un formato inválido.");
+    }
+    return { prompt: question.prompt, options: question.options.filter((option): option is string => typeof option === "string") };
+  });
+  if (quizQuestions.length !== answerKeys.length) {
+    throw new Error("Las preguntas y respuestas privadas de una guía no coinciden. Guarda de nuevo la evaluación desde Administración.");
+  }
+  if (quizQuestions.some((question, index) =>
+    answerKeys[index].correctOption < 0 || answerKeys[index].correctOption >= question.options.length,
+  )) {
+    throw new Error("Una respuesta correcta no coincide con las opciones de la pregunta.");
   }
   return {
     id: value.id,
@@ -95,6 +145,12 @@ function parseGuide(value: unknown): Guide & { isPublished: boolean; storagePath
     coverUrl: typeof value.cover_url === "string" ? value.cover_url : undefined,
     isPublished: value.is_published,
     storagePath: typeof value.video_storage_path === "string" ? value.video_storage_path : undefined,
+    quizQuestions,
+    quizDrafts: quizQuestions.map((question, index) => ({
+      ...question,
+      correctOption: answerKeys[index].correctOption,
+      explanation: answerKeys[index].explanation,
+    })),
   };
 }
 
@@ -142,7 +198,7 @@ const emptyProgramForm = (): ProgramForm => ({
 
 export function ContentManager() {
   const [programs, setPrograms] = useState<Array<Program & { sortOrder: number; isActive: boolean }>>([]);
-  const [guides, setGuides] = useState<Array<Guide & { isPublished: boolean; storagePath?: string }>>([]);
+  const [guides, setGuides] = useState<ContentGuide[]>([]);
   const [selectedProgramId, setSelectedProgramId] = useState("");
   const [programForm, setProgramForm] = useState<ProgramForm | null>(null);
   const [guideForm, setGuideForm] = useState<GuideForm | null>(null);
@@ -161,14 +217,44 @@ export function ContentManager() {
     setError("");
     try {
       const client = requireSupabase();
-      const [programResult, guideResult] = await Promise.all([
+      const [programResult, guideResult, quizKeyResult] = await Promise.all([
         client.from("programs").select("id, name, description, color, icon, sort_order, is_active").order("sort_order"),
-        client.from("guides").select("id, program_id, title, description, sort_order, steps, visible_to_roles, visible_to_teams, video_storage_path, video_external_url, embed_url, source_link, cover_url, is_published").order("program_id").order("sort_order"),
+        client.from("guides").select("id, program_id, title, description, sort_order, steps, visible_to_roles, visible_to_teams, video_storage_path, video_external_url, embed_url, source_link, cover_url, is_published, quiz_questions").order("program_id").order("sort_order"),
+        client.from("guide_quiz_keys").select("guide_id, answers"),
       ]);
       if (programResult.error) throw new Error("No se pudieron cargar las aplicaciones.");
       if (guideResult.error) throw new Error("No se pudieron cargar las guías.");
+      if (quizKeyResult.error) throw new Error("No se pudieron cargar las respuestas privadas. Ejecuta primero la actualización SQL de la comprobación.");
       const loadedPrograms = (programResult.data ?? []).map(parseProgram);
-      const loadedGuides = (guideResult.data ?? []).map(parseGuide);
+      const answerKeysByGuide = new Map<string, QuizQuestionDraft[]>();
+      for (const row of quizKeyResult.data ?? []) {
+        if (!isRecord(row) || typeof row.guide_id !== "string" || !Array.isArray(row.answers)) {
+          throw new Error("Una clave de respuestas del contenido tiene formato inválido.");
+        }
+        const answerKeys = row.answers.map((answer: unknown): QuizQuestionDraft => {
+          if (
+            !isRecord(answer) ||
+            typeof answer.correctOption !== "number" ||
+            !Number.isInteger(answer.correctOption) ||
+            typeof answer.explanation !== "string"
+          ) {
+            throw new Error("Una respuesta privada de comprensión tiene campos inválidos.");
+          }
+          return {
+            prompt: "",
+            options: [],
+            correctOption: answer.correctOption,
+            explanation: answer.explanation,
+          };
+        });
+        answerKeysByGuide.set(row.guide_id, answerKeys);
+      }
+      const loadedGuides = (guideResult.data ?? []).map((row) => {
+        if (!isRecord(row) || typeof row.id !== "string") {
+          throw new Error("Supabase devolvió una guía sin identificador.");
+        }
+        return parseGuide(row, answerKeysByGuide.get(row.id) ?? []);
+      });
       const visiblePrograms = loadedPrograms.filter((program) => program.id !== "atal" && program.id !== "atm");
       setPrograms(visiblePrograms);
       setGuides(loadedGuides);
@@ -226,7 +312,7 @@ export function ContentManager() {
     }
   };
 
-  const startGuide = (guide?: Guide & { isPublished: boolean; storagePath?: string }) => {
+  const startGuide = (guide?: ContentGuide) => {
     const programGuides = guides.filter((item) => item.programId === selectedProgramId);
     setGuideForm(
       guide
@@ -237,6 +323,7 @@ export function ContentManager() {
             description: guide.description,
             order: guide.order,
             stepsText: guide.steps.join("\n"),
+            quizQuestions: guide.quizDrafts,
             allowedRoles: guide.allowedRoles,
             visibleToTeams: guide.visibleToTeams,
             videoInput: guide.sourceLink ?? guide.videoUrl ?? "",
@@ -253,6 +340,7 @@ export function ContentManager() {
             description: "",
             order: Math.max(0, ...programGuides.map((item) => item.order)) + 1,
             stepsText: "",
+            quizQuestions: [],
             allowedRoles: ["aplicador", "coordinador"],
             visibleToTeams: [],
             videoInput: "",
@@ -263,6 +351,26 @@ export function ContentManager() {
           },
     );
     setError("");
+  };
+
+  const updateQuizQuestion = (questionIndex: number, patch: Partial<QuizQuestionDraft>) => {
+    setGuideForm((current) => current && ({
+      ...current,
+      quizQuestions: current.quizQuestions.map((question, index) =>
+        index === questionIndex ? { ...question, ...patch } : question,
+      ),
+    }));
+  };
+
+  const updateQuizOption = (questionIndex: number, optionIndex: number, value: string) => {
+    setGuideForm((current) => current && ({
+      ...current,
+      quizQuestions: current.quizQuestions.map((question, index) =>
+        index === questionIndex
+          ? { ...question, options: question.options.map((option, currentIndex) => currentIndex === optionIndex ? value : option) }
+          : question,
+      ),
+    }));
   };
 
   const saveGuide = async (event: FormEvent<HTMLFormElement>) => {
@@ -277,6 +385,21 @@ export function ContentManager() {
     }
     if (guideForm.allowedRoles.length === 0) {
       setError("Selecciona al menos un rol que pueda ver esta guía.");
+      return;
+    }
+    if (
+      guideForm.quizQuestions.length > 2 ||
+      guideForm.quizQuestions.some((question) =>
+        !question.prompt.trim() ||
+        question.options.length < 2 ||
+        question.options.length > 4 ||
+        question.options.some((option) => !option.trim()) ||
+        !Number.isInteger(question.correctOption) ||
+        question.correctOption < 0 ||
+        question.correctOption >= question.options.length,
+      )
+    ) {
+      setError("Cada pregunta debe tener un enunciado, entre 2 y 4 opciones y una respuesta correcta seleccionada.");
       return;
     }
     const coverUrl = guideForm.coverUrl.trim();
@@ -306,6 +429,8 @@ export function ContentManager() {
     setNotice("");
     let uploadedPath: string | undefined;
     let cleanupWarning = false;
+    let guideSaved = false;
+    let savedStoragePath: string | null = null;
     try {
       const client = requireSupabase();
       let videoStoragePath = guideForm.oldStoragePath ?? null;
@@ -331,6 +456,7 @@ export function ContentManager() {
         embedUrl = media.embedUrl;
         sourceLink = media.sourceLink;
       }
+      savedStoragePath = videoStoragePath;
 
       const payload = {
         id,
@@ -353,6 +479,20 @@ export function ContentManager() {
         ? await client.from("guides").update(payload).eq("id", guideForm.id)
         : await client.from("guides").insert(payload);
       if (result.error) throw new Error("No se pudo guardar la guía. Verifica que el orden y el identificador no estén repetidos.");
+      guideSaved = true;
+
+      const { error: quizError } = await client.rpc("admin_save_guide_quiz", {
+        target_guide_id: id,
+        question_data: guideForm.quizQuestions.map((question) => ({
+          prompt: question.prompt.trim(),
+          options: question.options.map((option) => option.trim()),
+          correctOption: question.correctOption,
+          explanation: question.explanation.trim(),
+        })),
+      });
+      if (quizError) {
+        throw new Error("La guía se guardó, pero no se pudo guardar la comprobación. Actualiza el SQL y vuelve a guardar.");
+      }
 
       if (guideForm.oldStoragePath && guideForm.oldStoragePath !== videoStoragePath) {
         const { error: removeError } = await client.storage.from("videos").remove([guideForm.oldStoragePath]);
@@ -369,7 +509,16 @@ export function ContentManager() {
       await load();
     } catch (cause) {
       let message = cause instanceof Error ? cause.message : "No se pudo guardar la guía.";
-      if (uploadedPath) {
+      if (guideSaved) {
+        setGuideForm((current) => current && ({
+          ...current,
+          id,
+          oldStoragePath: savedStoragePath ?? undefined,
+          file: null,
+          removeVideo: false,
+          videoInput: uploadedPath ? "" : current.videoInput,
+        }));
+      } else if (uploadedPath) {
         const { error: cleanupError } = await requireSupabase().storage.from("videos").remove([uploadedPath]);
         if (cleanupError) message += " El archivo nuevo quedó en Storage y requiere limpieza administrativa.";
       }
@@ -429,9 +578,12 @@ export function ContentManager() {
             </button>
           </div>
 
+          <p className="hint">
+            El SQL habilita las comprobaciones, pero no crea preguntas automáticamente. Edita una guía para escribir de 1 a 2 preguntas; a los colaboradores les aparecerán después de ver el 90 % del video.
+          </p>
           <div className="admin-table-wrap">
             <table className="admin-table">
-              <thead><tr><th>Orden</th><th>Guía</th><th>Roles</th><th>Video</th><th>Estado</th><th></th></tr></thead>
+              <thead><tr><th>Orden</th><th>Guía</th><th>Roles</th><th>Video</th><th>Preguntas</th><th>Estado</th><th></th></tr></thead>
               <tbody>
                 {selectedGuides.map((guide) => (
                   <tr key={guide.id}>
@@ -439,11 +591,12 @@ export function ContentManager() {
                     <td>{guide.title}<small>{guide.description}</small></td>
                     <td>{guide.allowedRoles.join(", ")}</td>
                     <td>{guide.storagePath ? "Archivo privado" : guide.embedUrl || guide.videoUrl ? "Enlace" : "Video pendiente"}</td>
+                    <td>{guide.quizQuestions.length || "Sin preguntas"}</td>
                     <td>{guide.isPublished ? "Publicada" : "Borrador"}</td>
                     <td><button type="button" className="btn" onClick={() => startGuide(guide)}>Editar</button></td>
                   </tr>
                 ))}
-                {selectedGuides.length === 0 && <tr><td colSpan={6}>Esta aplicación todavía no tiene guías.</td></tr>}
+                {selectedGuides.length === 0 && <tr><td colSpan={7}>Esta aplicación todavía no tiene guías.</td></tr>}
               </tbody>
             </table>
           </div>
@@ -493,6 +646,95 @@ export function ContentManager() {
             <label>Descripción<textarea value={guideForm.description} onChange={(event) => setGuideForm({ ...guideForm, description: event.target.value })} /></label>
             <label>Orden<input type="number" min={1} value={guideForm.order} onChange={(event) => setGuideForm({ ...guideForm, order: Number(event.target.value) })} required /></label>
             <label>Lo que vas a ver (un paso por línea)<textarea value={guideForm.stepsText} onChange={(event) => setGuideForm({ ...guideForm, stepsText: event.target.value })} required /></label>
+            <fieldset className="quiz-editor">
+              <legend>Comprobación de comprensión (opcional)</legend>
+              <p className="hint">Agrega de 1 a 2 preguntas por guía. La persona podrá responder después de ver el 90 % del video; necesita al menos una correcta y puede reintentar sin límite.</p>
+              {guideForm.quizQuestions.map((question, questionIndex) => (
+                <fieldset className="quiz-editor-question" key={`quiz-editor-${questionIndex}`}>
+                  <legend>Pregunta {questionIndex + 1}</legend>
+                  <label>
+                    Enunciado
+                    <textarea
+                      value={question.prompt}
+                      onChange={(event) => updateQuizQuestion(questionIndex, { prompt: event.target.value })}
+                      required
+                    />
+                  </label>
+                  <div className="quiz-editor-options">
+                    <span>Opciones (marca la respuesta correcta)</span>
+                    {question.options.map((option, optionIndex) => (
+                      <div className="quiz-option-editor" key={`quiz-option-${questionIndex}-${optionIndex}`}>
+                        <label className="admin-inline-check" title="Marcar como respuesta correcta">
+                          <input
+                            type="radio"
+                            name={`correct-option-${questionIndex}`}
+                            checked={question.correctOption === optionIndex}
+                            onChange={() => updateQuizQuestion(questionIndex, { correctOption: optionIndex })}
+                          />
+                          Correcta
+                        </label>
+                        <input
+                          aria-label={`Opción ${optionIndex + 1} de la pregunta ${questionIndex + 1}`}
+                          value={option}
+                          onChange={(event) => updateQuizOption(questionIndex, optionIndex, event.target.value)}
+                          required
+                        />
+                        <button
+                          type="button"
+                          className="btn"
+                          disabled={question.options.length <= 2}
+                          onClick={() => {
+                            const options = question.options.filter((_, index) => index !== optionIndex);
+                            const correctOption = question.correctOption === optionIndex
+                              ? 0
+                              : question.correctOption > optionIndex
+                                ? question.correctOption - 1
+                                : question.correctOption;
+                            updateQuizQuestion(questionIndex, { options, correctOption });
+                          }}
+                        >
+                          Quitar
+                        </button>
+                      </div>
+                    ))}
+                    <button
+                      type="button"
+                      className="btn"
+                      disabled={question.options.length >= 4}
+                      onClick={() => updateQuizQuestion(questionIndex, { options: [...question.options, ""] })}
+                    >
+                      Agregar opción
+                    </button>
+                  </div>
+                  <label>
+                    Explicación después de responder (opcional)
+                    <textarea
+                      value={question.explanation}
+                      onChange={(event) => updateQuizQuestion(questionIndex, { explanation: event.target.value })}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => setGuideForm((current) => current && ({
+                      ...current,
+                      quizQuestions: current.quizQuestions.filter((_, index) => index !== questionIndex),
+                    }))}
+                  >
+                    Eliminar pregunta
+                  </button>
+                </fieldset>
+              ))}
+              <button
+                type="button"
+                className="btn"
+                disabled={guideForm.quizQuestions.length >= 2}
+                onClick={() => setGuideForm({ ...guideForm, quizQuestions: [...guideForm.quizQuestions, emptyQuizQuestion()] })}
+              >
+                Agregar pregunta
+              </button>
+              {!guideForm.quizQuestions.length && <small>Sin preguntas: esta guía mantiene la regla actual de completitud del 90 % del video.</small>}
+            </fieldset>
             <fieldset>
               <legend>Roles que pueden ver esta guía</legend>
               {(["aplicador", "coordinador"] as const).map((role) => (

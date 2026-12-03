@@ -8,6 +8,10 @@ export interface ImportProgramOption {
   name: string;
 }
 
+export interface ImportCoordinatorOption {
+  fullName: string;
+}
+
 export type BulkRole = "aplicador" | "coordinador";
 
 export interface BulkUserRow {
@@ -15,6 +19,7 @@ export interface BulkUserRow {
   fullName: string;
   email: string;
   role: BulkRole;
+  coordinatorName: string;
   teamIds: string[];
   programIds: string[];
   teamName: string;
@@ -59,6 +64,9 @@ function programIdFor(value: string, programs: ImportProgramOption[]): string | 
   const program = programs.find((item) => normalize(item.id) === key || normalize(item.name) === key);
   if (program) return program.id;
   if (key === "alen") return programs.find((item) => item.id === "almera")?.id ?? null;
+  if (["prest", "primero", "remediacion m", "remediacion l", "kalulu"].includes(key)) {
+    return programs.find((item) => item.id === "almera")?.id ?? null;
+  }
   if (["mesa de ayuda", "mesa de ayudas", "mesa de servicio"].includes(key)) {
     return programs.find((item) => item.id === "mesa")?.id ?? null;
   }
@@ -67,9 +75,25 @@ function programIdFor(value: string, programs: ImportProgramOption[]): string | 
 
 function parseRole(value: string): BulkRole | null {
   const key = normalize(value);
-  if (key === "aplicador") return "aplicador";
+  if (key === "aplicador" || key === "asesor" || key === "tutor") return "aplicador";
   if (key === "coordinador") return "coordinador";
   return null;
+}
+
+function normalizePersonName(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
+function coordinatorNameMatches(reference: string, candidate: string): boolean {
+  const referenceTokens = normalizePersonName(reference).split(" ").filter(Boolean);
+  const candidateTokens = new Set(normalizePersonName(candidate).split(" ").filter(Boolean));
+  return referenceTokens.length > 0 && referenceTokens.every((token) => candidateTokens.has(token));
 }
 
 export function parseBulkUserRows(
@@ -78,17 +102,22 @@ export function parseBulkUserRows(
   programs: ImportProgramOption[],
   existingEmails: string[],
   validateEmail: (email: string) => string | null,
+  existingCoordinators: ImportCoordinatorOption[] = [],
 ): BulkUserRow[] {
   const headerRow = input[0] ?? [];
   const headers = headerRow.map((value) => normalize(cellText(value)));
   const columns = {
-    fullName: fieldIndex(headers, ["nombre", "nombre completo", "full name", "name"]),
+    fullName: fieldIndex(headers, ["nombre", "nombre completo", "nombre_completo", "full name", "name"]),
     email: fieldIndex(headers, ["correo", "correo electronico", "email", "e mail"]),
-    role: fieldIndex(headers, ["rol", "role"]),
-    team: fieldIndex(headers, ["equipo", "team"]),
-    programs: fieldIndex(headers, ["programa", "programas", "aplicacion", "aplicaciones", "program", "programs"]),
+    role: fieldIndex(headers, ["rol", "role", "perfil"]),
+    team: fieldIndex(headers, ["equipo", "team", "programa"]),
+    programs: fieldIndex(headers, ["programas", "aplicacion", "aplicaciones", "subprograma", "program", "programs"]),
+    retirement: fieldIndex(headers, ["fecha retiro", "fecha_retiro", "fecha retiro"]),
+    coordinator: fieldIndex(headers, ["coordinador_aplicacion", "coordinador aplicacion", "coordinador asignado"]),
   };
-  const missing = Object.entries(columns).filter(([, index]) => index < 0).map(([field]) => field);
+  const missing = Object.entries(columns)
+    .filter(([field, index]) => ["fullName", "email", "role", "team"].includes(field) && index < 0)
+    .map(([field]) => field);
   if (missing.length > 0) {
     throw new Error(`Faltan columnas requeridas: ${missing.join(", ")}. Usa la plantilla descargable.`);
   }
@@ -103,15 +132,18 @@ export function parseBulkUserRows(
   }
 
   const seenEmails = new Set(existingEmails.map((email) => normalize(email)));
-  return populatedRows.map(({ values, spreadsheetRow }) => {
+  const parsedRows = populatedRows.map(({ values, spreadsheetRow }) => {
     const fullName = cellText(values[columns.fullName]);
     const email = cellText(values[columns.email]).toLowerCase();
     const roleValue = cellText(values[columns.role]);
     const teamValue = cellText(values[columns.team]);
     const programValues = cellText(values[columns.programs]);
+    const retirementValue = columns.retirement >= 0 ? cellText(values[columns.retirement]) : "";
+    const coordinatorName = columns.coordinator >= 0 ? cellText(values[columns.coordinator]) : "";
     const errors: string[] = [];
 
     if (!fullName) errors.push("Falta el nombre completo.");
+    if (retirementValue) errors.push("El registro tiene fecha de retiro y no se importará como cuenta activa.");
     const emailError = validateEmail(email);
     if (emailError) {
       errors.push(emailError);
@@ -127,7 +159,11 @@ export function parseBulkUserRows(
     const teamId = teamIdFor(teamValue, teams);
     if (!teamId) errors.push("El equipo debe ser ATAL o ATM y existir en Supabase.");
 
-    const programTokens = programValues.split(/[|;,]/).map((token) => token.trim()).filter(Boolean);
+    const programTokens = role === "coordinador"
+      ? programs.map((program) => program.name)
+      : programValues
+        ? programValues.split(/[|;,]/).map((token) => token.trim()).filter(Boolean)
+        : ["ALMERA"];
     const mappedProgramIds = programTokens.map((token) => programIdFor(token, programs));
     const programIds = [...new Set(mappedProgramIds.filter((id): id is string => id !== null))];
     if (programTokens.length === 0) {
@@ -141,6 +177,7 @@ export function parseBulkUserRows(
       fullName,
       email,
       role: role ?? "aplicador",
+      coordinatorName,
       teamIds: teamId ? [teamId] : [],
       programIds,
       teamName: teams.find((team) => team.id === teamId)?.name ?? teamValue,
@@ -148,4 +185,22 @@ export function parseBulkUserRows(
       errors,
     };
   });
+
+  const availableCoordinatorNames = [
+    ...existingCoordinators.map((coordinator) => coordinator.fullName),
+    ...parsedRows
+      .filter((row) => row.role === "coordinador" && row.errors.length === 0)
+      .map((row) => row.fullName),
+  ];
+  const coordinatorNames = availableCoordinatorNames.map(normalizePersonName).filter(Boolean);
+  for (const row of parsedRows) {
+    if (row.role !== "aplicador" || !row.coordinatorName) continue;
+    const matches = coordinatorNames.filter((candidate) => coordinatorNameMatches(row.coordinatorName, candidate));
+    if (matches.length === 0) {
+      row.errors.push("No se encontró una cuenta de coordinador activa que coincida con coordinador_aplicacion.");
+    } else if (matches.length > 1) {
+      row.errors.push("El valor de coordinador_aplicacion coincide con más de un coordinador.");
+    }
+  }
+  return parsedRows;
 }

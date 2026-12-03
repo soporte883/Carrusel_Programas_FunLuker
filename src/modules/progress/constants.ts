@@ -8,7 +8,7 @@ export const COMPLETION_THRESHOLD = 90;
 export const REPORT_INTERVAL_MS = 8000;
 
 export const isVideoCompleted = (progress?: VideoProgress): boolean =>
-  (progress?.percent ?? 0) >= COMPLETION_THRESHOLD;
+  progress?.completed === true;
 
 export function isGuideUnlocked(
   guides: readonly Guide[],

@@ -70,7 +70,14 @@ function persistLocalProgress(userId: string, progress: ProgressMap): string | n
 export function useProgress(
   userId: string,
   email: string,
-): { progress: ProgressMap; report: ProgressReporter; loading: boolean; error: string | null } {
+): {
+  progress: ProgressMap;
+  report: ProgressReporter;
+  verifyQuizEligibility: (guideId: string) => Promise<void>;
+  markQuizCompleted: (guideId: string) => void;
+  loading: boolean;
+  error: string | null;
+} {
   const [initial] = useState<StoredProgress>(() =>
     isSupabaseConfigured ? { progress: {}, error: null } : readStoredProgress(userId),
   );
@@ -126,10 +133,12 @@ export function useProgress(
         Math.min(100, Math.round((Math.min(seconds, duration) / duration) * 100)),
       );
       const row: VideoProgress = {
-        seconds: percent >= COMPLETION_THRESHOLD ? 0 : Math.min(seconds, duration),
+        seconds: previous?.completed || (!guide.quizQuestions.length && percent >= COMPLETION_THRESHOLD)
+          ? 0
+          : Math.min(seconds, duration),
         duration,
         percent,
-        completed: percent >= COMPLETION_THRESHOLD || previous?.completed === true,
+        completed: previous?.completed === true || (!guide.quizQuestions.length && percent >= COMPLETION_THRESHOLD),
       };
       const next = { ...latest.current, [guide.id]: row };
       latest.current = next;
@@ -168,5 +177,35 @@ export function useProgress(
     [email, userId],
   );
 
-  return { progress, report, loading, error };
+  const markQuizCompleted = useCallback((guideId: string) => {
+    const previous = latest.current[guideId];
+    if (!previous || previous.percent < COMPLETION_THRESHOLD) {
+      setError("La guía no tiene el avance de video necesario para aprobar la comprobación.");
+      return;
+    }
+    const next = {
+      ...latest.current,
+      [guideId]: { ...previous, seconds: 0, completed: true },
+    };
+    latest.current = next;
+    setProgress(next);
+    if (!isSupabaseConfigured) setError(persistLocalProgress(userId, next));
+  }, [userId]);
+
+  const verifyQuizEligibility = useCallback(async (guideId: string) => {
+    if (!isSupabaseConfigured) return;
+    await saveQueue.current;
+    const { data, error: queryError } = await requireSupabase()
+      .from("progress")
+      .select("percent")
+      .eq("user_id", userId)
+      .eq("slide_id", guideId)
+      .maybeSingle();
+    if (queryError) throw new Error("No se pudo confirmar el avance del video en el servidor.");
+    if (!data || typeof data.percent !== "number" || data.percent < COMPLETION_THRESHOLD) {
+      throw new Error("Espera a que se guarde el avance del video y vuelve a enviar la comprobación.");
+    }
+  }, [userId]);
+
+  return { progress, report, verifyQuizEligibility, markQuizCompleted, loading, error };
 }
