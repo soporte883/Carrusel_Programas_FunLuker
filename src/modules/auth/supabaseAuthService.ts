@@ -2,6 +2,7 @@ import type { AuthService, AuthUser, UserRole } from "./authTypes";
 import { requireSupabase } from "../../services/supabase";
 import { normalizeEmail } from "./validation";
 import { AuthError as AuthenticationError } from "./authTypes";
+import { recordAuditEvent } from "../audit/auditService";
 
 const isUserRole = (role: unknown): role is UserRole =>
   role === "admin" || role === "aplicador" || role === "coordinador";
@@ -62,6 +63,7 @@ export const supabaseAuthService: AuthService = {
     if (error) throw new AuthenticationError("No se pudo restaurar la sesión. Intenta iniciar sesión de nuevo.");
     if (!data.session?.user.email) return null;
     const user = await loadProfile(data.session.user.id, data.session.user.email);
+    await recordAuditEvent("session_resumed");
     await recordVisit(user.id, user.email);
     return user;
   },
@@ -75,18 +77,21 @@ export const supabaseAuthService: AuthService = {
       throw new AuthenticationError("Correo o contraseña incorrectos, o la cuenta no está activa.");
     }
     const user = await loadProfile(data.user.id, data.user.email);
+    await recordAuditEvent("session_started");
     await recordVisit(user.id, user.email);
     return user;
   },
 
   async signOut() {
+    await recordAuditEvent("session_ended");
     const { error } = await requireSupabase().auth.signOut();
     if (error) throw new AuthenticationError("No se pudo cerrar la sesión. Intenta de nuevo.");
   },
 
   async resetPassword(email) {
+    // CAMBIO CLAVE: redirigir a /update-password
     const { error } = await requireSupabase().auth.resetPasswordForEmail(normalizeEmail(email), {
-      redirectTo: `${window.location.origin}/`,
+      redirectTo: `${window.location.origin}/update-password`,
     });
     if (error) throw new AuthenticationError("No se pudo enviar el correo de recuperación. Intenta de nuevo.");
   },

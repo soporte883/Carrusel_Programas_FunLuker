@@ -5,7 +5,7 @@ import type { UserRole } from "../auth/authTypes";
 export const COMPLETION_THRESHOLD = 90;
 
 /** Cada cuántos milisegundos el reproductor informa el avance mientras se reproduce. */
-export const REPORT_INTERVAL_MS = 8000;
+export const REPORT_INTERVAL_MS = 10000;
 
 export const isVideoCompleted = (progress?: VideoProgress): boolean =>
   progress?.completed === true;

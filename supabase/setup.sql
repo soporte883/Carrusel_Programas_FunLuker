@@ -589,6 +589,16 @@ end $$;
 create table if not exists public.visits (
   user_id uuid primary key references auth.users(id) on delete cascade,
   email text not null, first_at timestamptz default now(), last_at timestamptz default now());
+create table if not exists public.audit_events (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(user_id) on delete cascade,
+  event_type text not null check (
+    event_type in ('session_started', 'session_resumed', 'session_ended', 'report_exported')
+  ),
+  created_at timestamptz not null default now()
+);
+create index if not exists audit_events_user_created_idx
+  on public.audit_events (user_id, created_at desc);
 create table if not exists public.progress (
   user_id uuid references auth.users(id) on delete cascade,
   email text not null, program_id text not null, slide_id text not null, slide_title text,
@@ -603,6 +613,7 @@ set seconds = coalesce(seconds, 0),
     completed = coalesce(completed, false),
     updated_at = coalesce(updated_at, now());
 alter table public.visits enable row level security;
+alter table public.audit_events enable row level security;
 alter table public.progress enable row level security;
 
 create or replace function public.can_view_progress(requested_user_id uuid, requested_program_id text) returns boolean
@@ -646,6 +657,21 @@ as $$
       )
     )
 $$;
+
+create or replace function public.record_audit_event(requested_event_type text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null or public.current_user_role() is null then
+    raise exception 'Se requiere una cuenta activa para registrar actividad.';
+  end if;
+  if requested_event_type not in ('session_started', 'session_resumed', 'session_ended', 'report_exported') then
+    raise exception 'El tipo de evento de auditoría no es válido.';
+  end if;
+  insert into public.audit_events (user_id, event_type)
+  values (auth.uid(), requested_event_type);
+end $$;
+revoke all on function public.record_audit_event(text) from public, anon;
+grant execute on function public.record_audit_event(text) to authenticated;
 
 drop policy if exists "profiles_coordinator_team_read" on public.profiles;
 create policy "profiles_coordinator_team_read" on public.profiles for select to authenticated
@@ -1051,6 +1077,11 @@ create policy "visits_sel" on public.visits for select to authenticated using (
   public.can_view_user_activity(user_id)
 );
 
+drop policy if exists "audit_events_scoped_read" on public.audit_events;
+create policy "audit_events_scoped_read" on public.audit_events for select to authenticated using (
+  public.can_view_user_activity(user_id)
+);
+
 drop policy if exists "progress_ins" on public.progress;
 create policy "progress_ins" on public.progress for insert to authenticated
 with check (user_id = auth.uid() and public.has_program_access(program_id));
@@ -1064,6 +1095,8 @@ grant select, insert, update on public.progress to authenticated;
 revoke all on public.progress from anon;
 grant select, insert, update on public.visits to authenticated;
 revoke all on public.visits from anon;
+grant select on public.audit_events to authenticated;
+revoke all on public.audit_events from public, anon;
 
 -- SEGURIDAD DE REGISTRO: restringido a los dominios autorizados.
 -- No se crean administradores automáticamente ni se incluyen correos personales fijos.

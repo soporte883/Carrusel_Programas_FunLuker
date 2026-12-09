@@ -3,7 +3,7 @@ import { ArrowsClockwise as ArrowsClockwiseIcon } from "@phosphor-icons/react/di
 import { PencilSimple as PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { Plus as PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import type { UserRole } from "../auth/authTypes";
-import { isSupabaseConfigured, requireSupabase } from "../../services/supabase";
+import { isLocalSupabase, isSupabaseConfigured, requireSupabase } from "../../services/supabase";
 import { confirmAction, showToast } from "../../components/ui/alerts";
 import { BulkUserImport, type BulkUserResult, type BulkUserRow } from "./BulkUserImport";
 
@@ -349,6 +349,13 @@ export function UserAccessManager() {
         </div>
       </div>
 
+      {isSupabaseConfigured && isLocalSupabase && (
+        <p className="test-hint" role="note">
+          Estás en modo local: los enlaces de contraseña se guardan en{" "}
+          <a href="http://127.0.0.1:54324" target="_blank" rel="noreferrer">Inbucket</a>, no llegan a la bandeja real.
+          Para enviar correos reales debes configurar SMTP en el proyecto Supabase de producción.
+        </p>
+      )}
       {error && <p className="msg err" role="alert">{error}</p>}
       {notice && <p className="msg" role="status">{notice}</p>}
       {showBulkImport && isSupabaseConfigured && (

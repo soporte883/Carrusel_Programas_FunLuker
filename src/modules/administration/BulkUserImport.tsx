@@ -109,6 +109,7 @@ export function BulkUserImport({ teams, programs, existingEmails, existingCoordi
       </div>
       <p className="hint">
         Abre la plantilla en Excel y guárdala como .xlsx. Columnas obligatorias: nombre_completo, correo, rol, equipo y programas.
+        No agregues cédula, celular, contraseñas ni datos escolares: el portal no los necesita.
         También acepta la hoja <strong>asesorestutoresaplicadores</strong>: usa las columnas <strong>nombre_completo</strong>,
         <strong>Correo</strong>, <strong>perfil</strong> y <strong>programa</strong>. Los perfiles Asesor y Tutor se cargan como aplicadores.
         Los coordinadores reciben las tres rutas para asignarlas al equipo; para relacionar un aplicador con su coordinador,

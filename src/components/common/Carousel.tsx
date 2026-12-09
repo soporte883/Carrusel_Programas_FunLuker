@@ -1,4 +1,12 @@
-import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FocusEvent,
+  type KeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from "react";
 import { CaretLeft as CaretLeftIcon } from "@phosphor-icons/react/dist/csr/CaretLeft";
 import { CaretRight as CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { Pause as PauseIcon } from "@phosphor-icons/react/dist/csr/Pause";
@@ -22,7 +30,9 @@ interface CarouselProps<T> {
 }
 
 const SWIPE_THRESHOLD_PX = 45;
+const DRAG_VISUAL_LIMIT_PX = 180;
 const AUTO_ADVANCE_MS = 5000;
+const SNAP_BACK_MS = 220;
 
 /** Carrusel 3D con flechas, puntos, teclado y gesto de arrastre. */
 export function Carousel<T>({
@@ -43,17 +53,28 @@ export function Carousel<T>({
   const [focused, setFocused] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [motionOverride, setMotionOverride] = useState(false);
+
+  // Drag (swipe) con feedback visual
+  const [dragOffset, setDragOffset] = useState(0);
+  const [dragging, setDragging] = useState(false);
+
   const startX = useRef<number | null>(null);
+  const startY = useRef<number | null>(null);
+  const isHorizontal = useRef<boolean | null>(null);
   const moved = useRef(false);
+  const movedResetTimer = useRef<number | null>(null);
+
   const active = n ? mod(cursor, n) : 0;
 
   const step = (delta: number) => setCursor((c) => c + delta);
+
   const goTo = (index: number) => {
     let delta = mod(index - active, n);
     if (delta > n / 2) delta -= n;
     setCursor((c) => c + delta);
   };
 
+  // Preferencia de movimiento reducido
   useEffect(() => {
     const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
     const updatePreference = () => {
@@ -66,28 +87,116 @@ export function Carousel<T>({
     return () => mediaQuery.removeEventListener("change", updatePreference);
   }, []);
 
+  // Limpiar timer de "moved"
   useEffect(() => {
-    if (n < 2 || !autoPlay || hovered || focused || (reducedMotion && !motionOverride)) return;
-    const timer = window.setInterval(() => setCursor((current) => current + 1), AUTO_ADVANCE_MS);
+    return () => {
+      if (movedResetTimer.current) window.clearTimeout(movedResetTimer.current);
+    };
+  }, []);
+
+  // Autoplay
+  useEffect(() => {
+    if (n < 2 || !autoPlay || hovered || focused || dragging || (reducedMotion && !motionOverride)) return;
+    const timer = window.setInterval(() => setCursor((c) => c + 1), AUTO_ADVANCE_MS);
     return () => window.clearInterval(timer);
-  }, [autoPlay, focused, hovered, motionOverride, n, reducedMotion]);
+  }, [autoPlay, focused, hovered, motionOverride, n, reducedMotion, dragging]);
 
   if (!n) return <p className="hint">{emptyMessage}</p>;
 
   const handleStageKey = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === "ArrowLeft") step(-1);
-    if (event.key === "ArrowRight") step(1);
+    if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      step(-1);
+    }
+    if (event.key === "ArrowRight") {
+      event.preventDefault();
+      step(1);
+    }
   };
 
   const handleStageBlur = (event: FocusEvent<HTMLDivElement>) => {
     setFocused(event.currentTarget.contains(event.relatedTarget as Node | null));
   };
 
+  const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    // Ignora clicks sobre botones (flechas, dots, etc.)
+    if ((event.target as HTMLElement).closest("button")) return;
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+
+    startX.current = event.clientX;
+    startY.current = event.clientY;
+    isHorizontal.current = null;
+    moved.current = false;
+    setDragging(true);
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  };
+
+  const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (startX.current === null || startY.current === null) return;
+
+    const dx = event.clientX - startX.current;
+    const dy = event.clientY - startY.current;
+
+    // Decide dirección en los primeros px
+    if (isHorizontal.current === null) {
+      if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+      isHorizontal.current = Math.abs(dx) > Math.abs(dy);
+      if (!isHorizontal.current) {
+        // Scroll vertical → cancela drag
+        startX.current = null;
+        startY.current = null;
+        setDragging(false);
+        setDragOffset(0);
+        return;
+      }
+    }
+
+    if (!isHorizontal.current) return;
+
+    // Feedback visual (con resistencia)
+    const limited = Math.max(-DRAG_VISUAL_LIMIT_PX, Math.min(DRAG_VISUAL_LIMIT_PX, dx));
+    setDragOffset(limited);
+  };
+
+  const finishDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (startX.current === null) {
+      setDragging(false);
+      return;
+    }
+
+    const dx = event.clientX - startX.current;
+    startX.current = null;
+    startY.current = null;
+
+    const wasHorizontal = isHorizontal.current;
+    isHorizontal.current = null;
+    setDragging(false);
+    setDragOffset(0);
+
+    if (wasHorizontal && Math.abs(dx) > SWIPE_THRESHOLD_PX) {
+      moved.current = true;
+      setAutoPlay(false);
+      step(dx < 0 ? 1 : -1);
+      if (movedResetTimer.current) window.clearTimeout(movedResetTimer.current);
+      movedResetTimer.current = window.setTimeout(() => {
+        moved.current = false;
+      }, SNAP_BACK_MS);
+    }
+  };
+
+  const cancelDrag = () => {
+    startX.current = null;
+    startY.current = null;
+    isHorizontal.current = null;
+    setDragging(false);
+    setDragOffset(0);
+  };
+
   return (
     <div className={"car" + (home ? " home" : "")}>
       <div
-        className="stage"
-        role="group"
+        className={"stage" + (dragging ? " dragging" : "")}
+        role="region"
         aria-label={label}
         aria-roledescription="carrusel"
         tabIndex={0}
@@ -95,85 +204,81 @@ export function Carousel<T>({
         onPointerLeave={() => setHovered(false)}
         onFocusCapture={() => setFocused(true)}
         onBlurCapture={handleStageBlur}
-        onPointerDown={(event) => {
-          startX.current = event.clientX;
-          moved.current = false;
-        }}
-        onPointerUp={(event) => {
-          if (startX.current === null) return;
-          const dx = event.clientX - startX.current;
-          startX.current = null;
-          if (Math.abs(dx) > SWIPE_THRESHOLD_PX) {
-            moved.current = true;
-            step(dx < 0 ? 1 : -1);
-            setTimeout(() => {
-              moved.current = false;
-            }, 60);
-          }
-        }}
-        onPointerCancel={() => {
-          startX.current = null;
-        }}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={finishDrag}
+        onPointerCancel={cancelDrag}
         onKeyDown={handleStageKey}
       >
-        <button type="button" className="arr l" onClick={() => step(-1)} aria-label="Anterior">
+        <button type="button" className="arr l" onClick={() => { setAutoPlay(false); step(-1); }} aria-label="Anterior">
           <CaretLeftIcon size={22} aria-hidden="true" />
         </button>
+
         {items.map((item, i) => {
           let d = mod(i - cursor, n);
           if (d > n / 2) d -= n;
           const distance = Math.abs(d);
           const isActive = i === active;
           const pick = () => (isActive ? onPick(i) : goTo(i));
+
+          // El dragOffset solo afecta a la tarjeta activa (feedback al dedo)
+          const dragTranslate = isActive ? dragOffset : 0;
+
           return (
             <div
               key={getId(item)}
               className={"vc" + (isActive ? " on" : "") + (home ? " pw" : "")}
-              role="button"
-              aria-label={`${getLabel(item)}${isActive ? ", seleccionado" : ""}`}
-              tabIndex={distance <= 1 ? 0 : -1}
               aria-hidden={distance > 1}
               style={withCssVars(
                 { "--c": getColor?.(item) },
                 {
-                  transform: `translateX(calc(-50% + ${d * (home ? 76 : 82)}%)) translateZ(${-distance * (home ? 150 : 100)}px) rotateY(${-d * (home ? 22 : 14)}deg) rotateZ(${d * (home ? -1.5 : -0.5)}deg) scale(${1 - Math.min(distance, 2) * (home ? 0.12 : 0.08)})`,
+                  transform: `translateX(calc(-50% + ${d * (home ? 76 : 82)}% + ${dragTranslate}px)) translateZ(${-distance * (home ? 150 : 100)}px) rotateY(${-d * (home ? 22 : 14)}deg) rotateZ(${d * (home ? -1.5 : -0.5)}deg) scale(${1 - Math.min(distance, 2) * (home ? 0.12 : 0.08)})`,
                   opacity: distance > 1 ? 0 : isActive ? 1 : 0.48,
                   filter: isActive ? "none" : "grayscale(.25) blur(.5px)",
                   zIndex: 60 - distance * 10,
                   pointerEvents: distance > 1 ? "none" : "auto",
                 },
               )}
-              onClick={() => {
-                if (moved.current) return;
-                if (isActive) setAutoPlay(false);
-                pick();
-              }}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" || event.key === " ") {
-                  event.preventDefault();
-                  pick();
-                }
-              }}
             >
-              {renderCard(item, i)}
+              <button
+                type="button"
+                className="vc-btn"
+                tabIndex={distance <= 1 ? 0 : -1}
+                aria-label={`${getLabel(item)}${isActive ? ", seleccionado" : ""}`}
+                aria-current={isActive ? "true" : undefined}
+                onClick={() => {
+                  if (moved.current) return;
+                  if (isActive) setAutoPlay(false);
+                  pick();
+                }}
+              >
+                {renderCard(item, i)}
+              </button>
             </div>
           );
         })}
-        <button type="button" className="arr r" onClick={() => step(1)} aria-label="Siguiente">
+
+        <button type="button" className="arr r" onClick={() => { setAutoPlay(false); step(1); }} aria-label="Siguiente">
           <CaretRightIcon size={22} aria-hidden="true" />
         </button>
       </div>
+
       <div className="dots">
         {items.map((item, i) => (
           <button
             type="button"
             key={getId(item)}
             className={i === active ? "on" : ""}
-            onClick={() => goTo(i)}
+            onClick={() => {
+              setAutoPlay(false);
+              goTo(i);
+            }}
             aria-label={"Ir a " + getLabel(item)}
+            aria-current={i === active ? "true" : undefined}
           />
         ))}
       </div>
+
       <div className="carousel-controls">
         <button
           type="button"
@@ -187,19 +292,14 @@ export function Carousel<T>({
           }}
           aria-pressed={autoPlay}
           aria-label={autoPlay ? "Pausar carrusel automático" : "Reanudar carrusel automático"}
+          title={autoPlay ? "Pausar" : "Reproducir"}
         >
-          {autoPlay
-            ? <PauseIcon size={16} weight="fill" aria-hidden="true" />
-            : <PlayIcon size={16} weight="fill" aria-hidden="true" />}
-          {autoPlay ? "Pausar" : "Reproducir"}
+          {autoPlay ? (
+            <PauseIcon size={18} weight="fill" aria-hidden="true" />
+          ) : (
+            <PlayIcon size={18} weight="fill" aria-hidden="true" />
+          )}
         </button>
-        <span aria-live="polite">
-          {reducedMotion && !motionOverride
-            ? "Movimiento reducido · pulsa reproducir para activarlo"
-            : autoPlay
-              ? "Avance automático"
-              : "Avance pausado"}
-        </span>
       </div>
     </div>
   );

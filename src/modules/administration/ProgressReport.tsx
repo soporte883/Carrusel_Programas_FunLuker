@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { UserRole } from "../auth/authTypes";
 import { isSupabaseConfigured, requireSupabase } from "../../services/supabase";
+import { recordAuditEvent, type AuditEventType } from "../audit/auditService";
 
 interface ReportEntry {
   userId: string;
@@ -27,6 +28,27 @@ interface TeamRow {
   id: string;
   name: string;
 }
+
+interface AuditEntry {
+  id: string;
+  eventType: AuditEventType;
+  createdAt: string;
+  name: string;
+  email: string;
+}
+
+const isAuditEventType = (value: unknown): value is AuditEventType =>
+  value === "session_started" ||
+  value === "session_resumed" ||
+  value === "session_ended" ||
+  value === "report_exported";
+
+const auditEventLabels: Record<AuditEventType, string> = {
+  session_started: "Inició sesión",
+  session_resumed: "Reanudó una sesión",
+  session_ended: "Cerró sesión",
+  report_exported: "Descargó un reporte",
+};
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -70,6 +92,7 @@ function csvCell(value: string | number): string {
 
 export function ProgressReport({ role }: { role: UserRole }) {
   const [entries, setEntries] = useState<ReportEntry[]>([]);
+  const [auditEntries, setAuditEntries] = useState<AuditEntry[]>([]);
   const [programs, setPrograms] = useState<ProgramRow[]>([]);
   const [teams, setTeams] = useState<TeamRow[]>([]);
   const [filterTeam, setFilterTeam] = useState("");
@@ -89,7 +112,7 @@ export function ProgressReport({ role }: { role: UserRole }) {
     setError("");
     try {
       const client = requireSupabase();
-      const [programResult, teamResult, membershipResult, guideResult, assignmentResult, profileResult, progressResult, visitResult] = await Promise.all([
+      const [programResult, teamResult, membershipResult, guideResult, assignmentResult, profileResult, progressResult, visitResult, auditResult] = await Promise.all([
         client.from("programs").select("id, name").eq("is_active", true).order("sort_order"),
         client.from("teams").select("id, name").order("name"),
         client.from("team_memberships").select("user_id, team_id"),
@@ -98,6 +121,7 @@ export function ProgressReport({ role }: { role: UserRole }) {
         client.from("profiles").select("user_id, full_name, email, role, active"),
         client.from("progress").select("user_id, program_id, slide_id, percent, completed, updated_at"),
         client.from("visits").select("user_id, last_at"),
+        client.from("audit_events").select("id, user_id, event_type, created_at").order("created_at", { ascending: false }).limit(200),
       ]);
       if (programResult.error) throw new Error("No se pudieron cargar las aplicaciones del reporte.");
       if (teamResult.error) throw new Error("No se pudieron cargar los equipos del reporte.");
@@ -107,6 +131,7 @@ export function ProgressReport({ role }: { role: UserRole }) {
       if (profileResult.error) throw new Error("No se pudieron cargar los perfiles autorizados para el reporte.");
       if (progressResult.error) throw new Error("No se pudieron cargar los avances.");
       if (visitResult.error) throw new Error("No se pudo cargar la última actividad de ingreso.");
+      if (auditResult.error) throw new Error("No se pudo cargar la auditoría de sesiones y reportes.");
 
       const programRows = parsePrograms(programResult.data);
       const teamRows = parseTeams(teamResult.data);
@@ -176,6 +201,28 @@ export function ProgressReport({ role }: { role: UserRole }) {
         }
       }
 
+      const recentAuditEntries: AuditEntry[] = [];
+      for (const raw of auditResult.data ?? []) {
+        if (
+          !isRecord(raw) ||
+          typeof raw.id !== "string" ||
+          typeof raw.user_id !== "string" ||
+          !isAuditEventType(raw.event_type) ||
+          typeof raw.created_at !== "string"
+        ) {
+          throw new Error("Un evento de auditoría tiene datos inválidos.");
+        }
+        const profile = profileMap.get(raw.user_id);
+        if (!profile) continue;
+        recentAuditEntries.push({
+          id: raw.id,
+          eventType: raw.event_type,
+          createdAt: raw.created_at,
+          name: profile.name,
+          email: profile.email,
+        });
+      }
+
       const reportRows: ReportEntry[] = [];
       for (const assignment of assignmentResult.data ?? []) {
         if (!isRecord(assignment) || typeof assignment.user_id !== "string" || typeof assignment.program_id !== "string") {
@@ -214,6 +261,7 @@ export function ProgressReport({ role }: { role: UserRole }) {
       setPrograms(programRows);
       setTeams(teamRows);
       setEntries(reportRows);
+      setAuditEntries(recentAuditEntries);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "No se pudo cargar el seguimiento.");
     } finally {
@@ -237,7 +285,15 @@ export function ProgressReport({ role }: { role: UserRole }) {
     });
   }, [entries, filterProgram, filterStatus, filterTeam, search]);
 
-  const downloadCsv = () => {
+  const downloadCsv = async () => {
+    setError("");
+    try {
+      await recordAuditEvent("report_exported");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "No se pudo registrar la descarga del reporte.");
+      return;
+    }
+
     const headers = ["Nombre", "Correo", "Rol", "Equipo", "Aplicación", "Guía", "Avance (%)", "Estado", "Última actividad"];
     const lines = filtered.map((entry) => [
       entry.name,
@@ -298,26 +354,51 @@ export function ProgressReport({ role }: { role: UserRole }) {
       {loading ? (
         <p className="hint">Cargando seguimiento…</p>
       ) : (
-        <div className="admin-table-wrap">
-          <table className="admin-table">
-            <thead><tr><th>Persona</th><th>Rol</th><th>Equipo</th><th>Aplicación</th><th>Guía</th><th>Avance</th><th>Estado</th><th>Última actividad</th></tr></thead>
-            <tbody>
-              {filtered.map((entry) => (
-                <tr key={`${entry.userId}:${entry.guideId}`}>
-                  <td>{entry.name || "Sin nombre"}<small>{entry.email}</small></td>
-                  <td>{entry.role}</td>
-                  <td>{entry.teamName}</td>
-                  <td>{entry.programName}</td>
-                  <td>{entry.guideTitle}</td>
-                  <td>{Math.round(entry.percent)}%</td>
-                  <td>{entry.completed ? "Completada" : entry.percent > 0 ? "En progreso" : "Sin iniciar"}</td>
-                  <td>{entry.updatedAt ? new Date(entry.updatedAt).toLocaleString() : "—"}</td>
-                </tr>
-              ))}
-              {filtered.length === 0 && <tr><td colSpan={8}>No hay registros con estos filtros.</td></tr>}
-            </tbody>
-          </table>
-        </div>
+        <>
+          <div className="admin-table-wrap">
+            <table className="admin-table">
+              <thead><tr><th>Persona</th><th>Rol</th><th>Equipo</th><th>Aplicación</th><th>Guía</th><th>Avance</th><th>Estado</th><th>Última actividad</th></tr></thead>
+              <tbody>
+                {filtered.map((entry) => (
+                  <tr key={`${entry.userId}:${entry.guideId}`}>
+                    <td>{entry.name || "Sin nombre"}<small>{entry.email}</small></td>
+                    <td>{entry.role}</td>
+                    <td>{entry.teamName}</td>
+                    <td>{entry.programName}</td>
+                    <td>{entry.guideTitle}</td>
+                    <td>{Math.round(entry.percent)}%</td>
+                    <td>{entry.completed ? "Completada" : entry.percent > 0 ? "En progreso" : "Sin iniciar"}</td>
+                    <td>{entry.updatedAt ? new Date(entry.updatedAt).toLocaleString() : "—"}</td>
+                  </tr>
+                ))}
+                {filtered.length === 0 && <tr><td colSpan={8}>No hay registros con estos filtros.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+          <section className="admin-panel">
+            <div className="admin-heading">
+              <div>
+                <h3>Auditoría de sesiones y reportes</h3>
+                <p>Últimos 200 eventos disponibles según tu rol. {role === "coordinador" ? "Solo se muestran personas de tus equipos." : "Vista de administrador."}</p>
+              </div>
+            </div>
+            <div className="admin-table-wrap">
+              <table className="admin-table">
+                <thead><tr><th>Persona</th><th>Evento</th><th>Fecha y hora</th></tr></thead>
+                <tbody>
+                  {auditEntries.map((entry) => (
+                    <tr key={entry.id}>
+                      <td>{entry.name || "Sin nombre"}<small>{entry.email}</small></td>
+                      <td>{auditEventLabels[entry.eventType]}</td>
+                      <td>{new Date(entry.createdAt).toLocaleString()}</td>
+                    </tr>
+                  ))}
+                  {auditEntries.length === 0 && <tr><td colSpan={3}>Aún no hay eventos registrados.</td></tr>}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </>
       )}
     </section>
   );

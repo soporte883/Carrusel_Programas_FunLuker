@@ -4,7 +4,6 @@ import type { AuthUser } from "./authTypes";
 
 interface AuthContextValue {
   user: AuthUser | null;
-  /** `true` mientras se restaura la sesión guardada al abrir la página. */
   loading: boolean;
   authError: string | null;
   passwordRecovery: boolean;

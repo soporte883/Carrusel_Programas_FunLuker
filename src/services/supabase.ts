@@ -5,6 +5,9 @@ const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim() ?? "";
 
 const PLACEHOLDER_MARKER = "TU-PROYECTO";
 
+export const isLocalSupabase =
+  /^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?(?:[/?#]|$)/i.test(supabaseUrl);
+
 /**
  * Indica si las variables de entorno están definidas con valores reales.
  * Mientras sea `false`, la aplicación funciona con datos de prueba.

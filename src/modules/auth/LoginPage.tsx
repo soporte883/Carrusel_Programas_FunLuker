@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from "react";
+import Swal from "sweetalert2";
 import { AuthError } from "./authTypes";
 import { useAuth } from "./AuthContext";
 import { CORPORATE_DOMAIN_HINT, validateEmailInput, validateLoginInput } from "./validation";
+import { isLocalSupabase } from "../../services/supabase";
 
 export function LoginPage() {
   const { signIn, resetPassword, isMock, authError } = useAuth();
@@ -9,7 +11,6 @@ export function LoginPage() {
   const [password, setPassword] = useState("");
   const [view, setView] = useState<"login" | "reset">("login");
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -24,7 +25,9 @@ export function LoginPage() {
     try {
       await signIn(email, password);
     } catch (e) {
-      setError(e instanceof AuthError ? e.message : "No se pudo iniciar sesión. Intenta de nuevo.");
+      const msg = e instanceof AuthError ? e.message : "No se pudo iniciar sesión. Intenta de nuevo.";
+      setError(msg);
+      Swal.fire({ icon: "error", title: "Error al ingresar", text: msg, confirmButtonColor: "#d97706" });
     } finally {
       setBusy(false);
     }
@@ -33,7 +36,6 @@ export function LoginPage() {
   const requestReset = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError("");
-    setNotice("");
     const validation = validateEmailInput(email);
     if (validation) {
       setError(validation);
@@ -42,9 +44,22 @@ export function LoginPage() {
     setBusy(true);
     try {
       await resetPassword(email);
-      setNotice("Si la cuenta existe, recibirás un correo con las instrucciones para recuperar el acceso.");
+      
+      // Alerta bonita de éxito al enviar el correo
+      Swal.fire({
+        icon: "success",
+        title: "Correo enviado",
+        text: "Si la cuenta existe, recibirás un correo con las instrucciones para recuperar el acceso.",
+        confirmButtonColor: "#d97706",
+        confirmButtonText: "Entendido"
+      });
+      
+      setView("login");
+      setEmail("");
     } catch (e) {
-      setError(e instanceof AuthError ? e.message : "No se pudo solicitar la recuperación. Intenta de nuevo.");
+      const msg = e instanceof AuthError ? e.message : "No se pudo solicitar la recuperación. Intenta de nuevo.";
+      setError(msg);
+      Swal.fire({ icon: "error", title: "Error", text: msg, confirmButtonColor: "#d97706" });
     } finally {
       setBusy(false);
     }
@@ -62,6 +77,13 @@ export function LoginPage() {
             ? "Ingresa con la cuenta corporativa que te asignó el administrador. Tu avance se guardará automáticamente."
             : "Te enviaremos un enlace al correo asociado a tu cuenta."}
         </p>
+        {view === "reset" && isLocalSupabase && (
+          <p className="test-hint" role="note">
+            Estás en modo local: revisa el mensaje en{" "}
+            <a href="http://127.0.0.1:54324" target="_blank" rel="noreferrer">Inbucket</a>.
+            No se enviará a la bandeja real hasta configurar SMTP en producción.
+          </p>
+        )}
 
         <label>
           Correo corporativo
@@ -93,24 +115,22 @@ export function LoginPage() {
 
         {authError && <p className="msg err" role="alert">{authError}</p>}
         {error && <p className="msg err" role="alert">{error}</p>}
-        {notice && <p className="msg" role="status">{notice}</p>}
         <button type="submit" className="btn pri" disabled={busy}>
           {busy ? "Procesando…" : view === "login" ? "Ingresar" : "Enviar instrucciones"}
         </button>
         {view === "login" ? (
-          <button type="button" className="link-button" onClick={() => { setView("reset"); setError(""); setNotice(""); }}>
+          <button type="button" className="link-button" onClick={() => { setView("reset"); setError(""); }}>
             Olvidé mi contraseña
           </button>
         ) : (
-          <button type="button" className="link-button" onClick={() => { setView("login"); setError(""); setNotice(""); }}>
+          <button type="button" className="link-button" onClick={() => { setView("login"); setError(""); }}>
             Volver al inicio de sesión
           </button>
         )}
 
         {isMock && view === "login" && (
           <p className="test-hint">
-            <b>Modo de demostración local.</b> Usa las credenciales de prueba indicadas en el README. No uses cuentas ni datos
-            reales. Este modo no se incluye en producción.
+            <b>Modo de demostración local.</b> Usa las credenciales de prueba indicadas en el README.
           </p>
         )}
         {isMock && view === "reset" && (
@@ -130,20 +150,42 @@ export function PasswordRecoveryPage() {
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    
+    // Validación con SweetAlert si hay errores
     if (password.length < 8) {
       setError("La contraseña debe tener al menos 8 caracteres.");
+      Swal.fire({ icon: "warning", title: "Contraseña muy corta", text: "La contraseña debe tener al menos 8 caracteres.", confirmButtonColor: "#d97706" });
       return;
     }
     if (password !== confirmation) {
       setError("Las contraseñas no coinciden.");
+      Swal.fire({ icon: "warning", title: "Error", text: "Las contraseñas no coinciden.", confirmButtonColor: "#d97706" });
       return;
     }
+    
     setError("");
     setBusy(true);
     try {
       await updatePassword(password);
+      
+      // Alerta de éxito y redirección automática
+      Swal.fire({
+        icon: "success",
+        title: "¡Contraseña actualizada!",
+        text: "Tu contraseña ha sido cambiada. Ya puedes ingresar a la plataforma.",
+        confirmButtonColor: "#d97706",
+        confirmButtonText: "Ir al inicio de sesión",
+        allowOutsideClick: false
+      }).then((result) => {
+        if (result.isConfirmed) {
+          window.location.href = "/"; // Te manda al inicio de sesión
+        }
+      });
+
     } catch (e) {
-      setError(e instanceof AuthError ? e.message : "No se pudo cambiar la contraseña. Solicita un nuevo enlace.");
+      const msg = e instanceof AuthError ? e.message : "No se pudo cambiar la contraseña. Solicita un nuevo enlace.";
+      setError(msg);
+      Swal.fire({ icon: "error", title: "Error", text: msg, confirmButtonColor: "#d97706" });
     } finally {
       setBusy(false);
     }
@@ -152,7 +194,11 @@ export function PasswordRecoveryPage() {
   return (
     <div className="login-page">
       <form className="login-card fld" onSubmit={submit}>
+        <div className="login-logo">
+            <img src="/img/luker.png" alt="Fundación Luker" />
+        </div>
         <h1>Define una nueva contraseña</h1>
+        <p className="lead">Por seguridad, elige una contraseña que no hayas usado antes.</p>
         <label>
           Nueva contraseña
           <input

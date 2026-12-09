@@ -71,7 +71,7 @@ export default function App() {
         <Suspense fallback={<p className="hint" role="status">Cargando sección…</p>}>
           {loading ? (
             <p className="hint" role="status">Cargando…</p>
-          ) : passwordRecovery ? (
+          ) : passwordRecovery || window.location.pathname === "/update-password" ? (
             <PasswordRecoveryPage />
           ) : user ? (
             section === "admin" && user.role === "admin" ? (

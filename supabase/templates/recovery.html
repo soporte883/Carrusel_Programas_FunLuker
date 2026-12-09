@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <!-- Meta tag para que se vea bien en dispositivos móviles -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Recupera tu contraseña</title>
+  
+  <!-- 
+    =========================================
+    ESTILOS EN LÍNEA (CSS)
+    =========================================
+    Nota: En correos electrónicos, el CSS debe ir en el <head> 
+    o preferiblemente en línea (en los tags). Aquí usamos clases 
+    porque los clientes de correo modernos lo soportan bien. 
+  -->
+  <style>
+    /* Reset básico para evitar márgenes indeseados en distintos clientes de correo */
+    body, table, td, a { -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
+    table, td { mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
+    img { -ms-interpolation-mode: bicubic; }
+
+    /* Fuente principal */
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background-color: #f4f4f5; /* Fondo gris claro para contrastar con la tarjeta blanca */
+      margin: 0;
+      padding: 40px 10px;
+      line-height: 1.6;
+      color: #333333;
+    }
+
+    /* Contenedor principal (La tarjeta blanca) */
+    .email-container {
+      max-width: 600px;
+      margin: 0 auto;
+      background: #ffffff;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.05);
+      border: 1px solid #e5e7eb;
+    }
+
+    /* Cabecera oscura */
+    .header {
+      background-color: #1e120a; /* Color oscuro corporativo */
+      padding: 40px 20px;
+      text-align: center;
+    }
+
+    /* Texto del logo (o imagen si prefieres) */
+    .header h1 {
+      color: #ffffff;
+      margin: 0;
+      font-size: 24px;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+    }
+
+    /* Área del contenido */
+    .content {
+      padding: 40px 30px;
+      font-size: 16px;
+    }
+
+    .content h2 {
+      font-size: 20px;
+      color: #111827;
+      margin-top: 0;
+      margin-bottom: 16px;
+    }
+
+    .content p {
+      margin-bottom: 16px;
+      color: #4b5563; /* Gris oscuro para el texto */
+    }
+
+    /* Botón principal */
+    .button-container {
+      text-align: center;
+      margin: 32px 0;
+    }
+
+    .btn {
+      display: inline-block;
+      background-color: #d97706; /* Naranja Luker */
+      color: #ffffff !important; /* Importante para que los correos no cambien el color del texto */
+      text-decoration: none;
+      padding: 14px 32px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 16px;
+      transition: background-color 0.2s;
+    }
+
+    /* Línea separadora */
+    .divider {
+      height: 1px;
+      background-color: #e5e7eb;
+      margin: 30px 0;
+    }
+
+    /* Pie de página */
+    .footer {
+      background-color: #f9fafb;
+      padding: 24px;
+      text-align: center;
+      font-size: 13px;
+      color: #6b7280;
+      border-top: 1px solid #e5e7eb;
+    }
+
+    .footer a {
+      color: #d97706;
+      text-decoration: none;
+    }
+
+    /* Estilos responsivos para móviles */
+    @media screen and (max-width: 600px) {
+      .content {
+        padding: 30px 20px;
+      }
+      .header {
+        padding: 30px 20px;
+      }
+      .btn {
+        display: block;
+        width: 100%;
+        box-sizing: border-box;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 
+    =========================================
+    CONTENEDOR PRINCIPAL
+    =========================================
+  -->
+  <div class="email-container">
+    
+    <!-- 
+      =========================================
+      CABECERA: Logo o Nombre de la Fundación
+      =========================================
+    -->
+    <div class="header">
+      <!-- Si tienes el logo en una URL pública, puedes reemplazar este h1 por un <img>. 
+           Ejemplo: <img src="https://tudominio.com/img/luker.png" alt="Fundación Luker" height="40"> -->
+      <h1>Fundación Luker</h1>
+    </div>
+
+    <!-- 
+      =========================================
+      CUERPO DEL MENSAJE
+      =========================================
+    -->
+    <div class="content">
+      <h2>Hola,</h2>
+      
+      <p>Recibimos una solicitud para restablecer la contraseña de tu cuenta en la plataforma de capacitación <strong>Aprende</strong>.</p>
+      
+      <p>Para crear una nueva contraseña, simplemente haz clic en el siguiente botón:</p>
+
+      <!-- 
+        BOTÓN DE ACCIÓN 
+        La variable {{ .ConfirmationURL }} es reemplazada automáticamente por Supabase 
+        con el enlace único y seguro para cambiar la contraseña.
+      -->
+      <div class="button-container">
+        <a href="{{ .ConfirmationURL }}" class="btn" target="_blank">Restablecer mi contraseña</a>
+      </div>
+
+      <!-- Información de seguridad -->
+      <div class="divider"></div>
+      
+      <p style="font-size: 14px; color: #6b7280;">
+        <strong>¿No solicitaste este cambio?</strong><br>
+        Puedes ignorar este correo de forma segura. Tu contraseña actual seguirá siendo válida y nadie más tendrá acceso a tu cuenta.
+      </p>
+      
+      <p style="font-size: 14px; color: #6b7280;">
+        Si el botón no funciona, copia y pega el siguiente enlace en tu navegador:<br>
+        <a href="{{ .ConfirmationURL }}" style="color: #d97706; word-break: break-all;">{{ .ConfirmationURL }}</a>
+      </p>
+    </div>
+
+    <!-- 
+      =========================================
+      PIE DE PÁGINA
+      =========================================
+    -->
+    <div class="footer">
+      <p style="margin: 0 0 10px 0;">Este es un correo automático, por favor no respondas a este mensaje.</p>
+      <p style="margin: 0;">&copy; 2024 Fundación Luker. Todos los derechos reservados.</p>
+    </div>
+
+  </div>
+
+</body>
+</html>
