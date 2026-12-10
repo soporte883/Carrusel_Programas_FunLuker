@@ -3,6 +3,7 @@ import type { Guide, GuideQuizQuestion, Program, ProgramIconKey } from "../../ty
 import type { UserRole } from "../auth/authTypes";
 import { isSupabaseConfigured, requireSupabase } from "../../services/supabase";
 import { toEmbedUrl } from "../../utils/video";
+import { ModalOverlay } from "../../components/ui/Modal"; // <-- IMPORTANTE: Importamos el Modal
 
 interface ProgramForm {
   id: string | null;
@@ -545,6 +546,7 @@ export function ContentManager() {
 
       {error && <p className="msg err" role="alert">{error}</p>}
       {notice && <p className="msg" role="status">{notice}</p>}
+      
       {loading ? (
         <p className="hint">Cargando contenido…</p>
       ) : (
@@ -603,202 +605,210 @@ export function ContentManager() {
         </>
       )}
 
+      {/* MODAL DE APLICACIÓN */}
       {programForm && (
-        <div className="admin-form-wrap">
-          <form className="admin-form fld" onSubmit={(event) => void saveProgram(event)}>
-            <h3>{programForm.id ? "Editar aplicación" : "Nueva aplicación"}</h3>
-            <label>Nombre<input value={programForm.name} onChange={(event) => setProgramForm({ ...programForm, name: event.target.value })} required /></label>
-            <label>Descripción<textarea value={programForm.description} onChange={(event) => setProgramForm({ ...programForm, description: event.target.value })} /></label>
-            <label>Color de la aplicación<input type="color" value={programForm.color} onChange={(event) => setProgramForm({ ...programForm, color: event.target.value })} /></label>
-            <label>Icono
-              <select
-                value={programForm.icon}
-                onChange={(event) => {
-                  const icon = event.target.value;
-                  if (icon === "sispar" || icon === "alen" || icon === "mesa" || icon === "almera" || icon === "book" || icon === "calculator") {
-                    setProgramForm({ ...programForm, icon });
-                  }
-                }}
-              >
-                <option value="sispar">SISPAR</option><option value="almera">ALMERA</option><option value="mesa">Mesa de Ayudas</option><option value="alen">Alen</option><option value="book">Libro</option><option value="calculator">Matemáticas</option>
-              </select>
-            </label>
-            <label>Orden<input type="number" min={1} value={programForm.sortOrder} onChange={(event) => setProgramForm({ ...programForm, sortOrder: Number(event.target.value) })} required /></label>
-            {programForm.id && <label className="admin-inline-check"><input type="checkbox" checked={programForm.isActive} onChange={(event) => setProgramForm({ ...programForm, isActive: event.target.checked })} />Aplicación activa</label>}
-            <div className="admin-form-actions">
-              <button type="button" className="btn" onClick={() => setProgramForm(null)} disabled={busy}>Cancelar</button>
-              <button type="submit" className="btn pri" disabled={busy}>{busy ? "Guardando…" : "Guardar aplicación"}</button>
-            </div>
-          </form>
-        </div>
+        <ModalOverlay onClose={() => setProgramForm(null)}>
+          <div className="admin-form-wrap" style={{ maxHeight: '90vh', overflowY: 'auto', width: '100%', maxWidth: '680px', padding: '20px' }} onClick={(e) => e.stopPropagation()}>
+            <form className="admin-form fld" onSubmit={(event) => void saveProgram(event)}>
+              <h3>{programForm.id ? "Editar aplicación" : "Nueva aplicación"}</h3>
+              <label>Nombre<input value={programForm.name} onChange={(event) => setProgramForm({ ...programForm, name: event.target.value })} required /></label>
+              <label>Descripción<textarea value={programForm.description} onChange={(event) => setProgramForm({ ...programForm, description: event.target.value })} /></label>
+              <label>Color de la aplicación<input type="color" value={programForm.color} onChange={(event) => setProgramForm({ ...programForm, color: event.target.value })} /></label>
+              <label>Icono
+                <select
+                  value={programForm.icon}
+                  onChange={(event) => {
+                    const icon = event.target.value;
+                    if (icon === "sispar" || icon === "alen" || icon === "mesa" || icon === "almera" || icon === "book" || icon === "calculator") {
+                      setProgramForm({ ...programForm, icon });
+                    }
+                  }}
+                >
+                  <option value="sispar">SISPAR</option><option value="almera">ALMERA</option><option value="mesa">Mesa de Ayudas</option><option value="alen">Alen</option><option value="book">Libro</option><option value="calculator">Matemáticas</option>
+                </select>
+              </label>
+              <label>Orden<input type="number" min={1} value={programForm.sortOrder} onChange={(event) => setProgramForm({ ...programForm, sortOrder: Number(event.target.value) })} required /></label>
+              {programForm.id && <label className="admin-inline-check"><input type="checkbox" checked={programForm.isActive} onChange={(event) => setProgramForm({ ...programForm, isActive: event.target.checked })} />Aplicación activa</label>}
+              <div className="admin-form-actions">
+                <button type="button" className="btn" onClick={() => setProgramForm(null)} disabled={busy}>Cancelar</button>
+                <button type="submit" className="btn pri" disabled={busy}>{busy ? "Guardando…" : "Guardar aplicación"}</button>
+              </div>
+            </form>
+          </div>
+        </ModalOverlay>
       )}
 
+      {/* MODAL DE GUÍA */}
       {guideForm && (
-        <div className="admin-form-wrap">
-          <form className="admin-form fld" onSubmit={(event) => void saveGuide(event)}>
-            <h3>{guideForm.id ? "Editar guía" : "Nueva guía"}</h3>
-            <label>Aplicación
-              <select value={guideForm.programId} onChange={(event) => setGuideForm({ ...guideForm, programId: event.target.value })}>
-                {programs.filter((program) => program.isActive).map((program) => <option key={program.id} value={program.id}>{program.name}</option>)}
-              </select>
-            </label>
-            <label>Título<input value={guideForm.title} onChange={(event) => setGuideForm({ ...guideForm, title: event.target.value })} required /></label>
-            <label>Descripción<textarea value={guideForm.description} onChange={(event) => setGuideForm({ ...guideForm, description: event.target.value })} /></label>
-            <label>Orden<input type="number" min={1} value={guideForm.order} onChange={(event) => setGuideForm({ ...guideForm, order: Number(event.target.value) })} required /></label>
-            <label>Lo que vas a ver (un paso por línea)<textarea value={guideForm.stepsText} onChange={(event) => setGuideForm({ ...guideForm, stepsText: event.target.value })} required /></label>
-            <fieldset className="quiz-editor">
-              <legend>Comprobación de comprensión (opcional)</legend>
-              <p className="hint">Agrega de 1 a 2 preguntas por guía. La persona podrá responder después de ver el 90 % del video; necesita al menos una correcta y puede reintentar sin límite.</p>
-              {guideForm.quizQuestions.map((question, questionIndex) => (
-                <fieldset className="quiz-editor-question" key={`quiz-editor-${questionIndex}`}>
-                  <legend>Pregunta {questionIndex + 1}</legend>
-                  <label>
-                    Enunciado
-                    <textarea
-                      value={question.prompt}
-                      onChange={(event) => updateQuizQuestion(questionIndex, { prompt: event.target.value })}
-                      required
-                    />
-                  </label>
-                  <div className="quiz-editor-options">
-                    <span>Opciones (marca la respuesta correcta)</span>
-                    {question.options.map((option, optionIndex) => (
-                      <div className="quiz-option-editor" key={`quiz-option-${questionIndex}-${optionIndex}`}>
-                        <label className="admin-inline-check" title="Marcar como respuesta correcta">
+        <ModalOverlay onClose={() => setGuideForm(null)}>
+          <div className="admin-form-wrap" style={{ maxHeight: '90vh', overflowY: 'auto', width: '100%', maxWidth: '800px', padding: '20px' }} onClick={(e) => e.stopPropagation()}>
+            <form className="admin-form fld" onSubmit={(event) => void saveGuide(event)}>
+              <h3>{guideForm.id ? "Editar guía" : "Nueva guía"}</h3>
+              <label>Aplicación
+                <select value={guideForm.programId} onChange={(event) => setGuideForm({ ...guideForm, programId: event.target.value })}>
+                  {programs.filter((program) => program.isActive).map((program) => <option key={program.id} value={program.id}>{program.name}</option>)}
+                </select>
+              </label>
+              <label>Título<input value={guideForm.title} onChange={(event) => setGuideForm({ ...guideForm, title: event.target.value })} required /></label>
+              <label>Descripción<textarea value={guideForm.description} onChange={(event) => setGuideForm({ ...guideForm, description: event.target.value })} /></label>
+              <label>Orden<input type="number" min={1} value={guideForm.order} onChange={(event) => setGuideForm({ ...guideForm, order: Number(event.target.value) })} required /></label>
+              <label>Lo que vas a ver (un paso por línea)<textarea value={guideForm.stepsText} onChange={(event) => setGuideForm({ ...guideForm, stepsText: event.target.value })} required /></label>
+              
+              <fieldset className="quiz-editor">
+                <legend>Comprobación de comprensión (opcional)</legend>
+                <p className="hint">Agrega de 1 a 2 preguntas por guía. La persona podrá responder después de ver el 90 % del video; necesita al menos una correcta y puede reintentar sin límite.</p>
+                {guideForm.quizQuestions.map((question, questionIndex) => (
+                  <fieldset className="quiz-editor-question" key={`quiz-editor-${questionIndex}`}>
+                    <legend>Pregunta {questionIndex + 1}</legend>
+                    <label>
+                      Enunciado
+                      <textarea
+                        value={question.prompt}
+                        onChange={(event) => updateQuizQuestion(questionIndex, { prompt: event.target.value })}
+                        required
+                      />
+                    </label>
+                    <div className="quiz-editor-options">
+                      <span>Opciones (marca la respuesta correcta)</span>
+                      {question.options.map((option, optionIndex) => (
+                        <div className="quiz-option-editor" key={`quiz-option-${questionIndex}-${optionIndex}`}>
+                          <label className="admin-inline-check" title="Marcar como respuesta correcta">
+                            <input
+                              type="radio"
+                              name={`correct-option-${questionIndex}`}
+                              checked={question.correctOption === optionIndex}
+                              onChange={() => updateQuizQuestion(questionIndex, { correctOption: optionIndex })}
+                            />
+                            Correcta
+                          </label>
                           <input
-                            type="radio"
-                            name={`correct-option-${questionIndex}`}
-                            checked={question.correctOption === optionIndex}
-                            onChange={() => updateQuizQuestion(questionIndex, { correctOption: optionIndex })}
+                            aria-label={`Opción ${optionIndex + 1} de la pregunta ${questionIndex + 1}`}
+                            value={option}
+                            onChange={(event) => updateQuizOption(questionIndex, optionIndex, event.target.value)}
+                            required
                           />
-                          Correcta
-                        </label>
-                        <input
-                          aria-label={`Opción ${optionIndex + 1} de la pregunta ${questionIndex + 1}`}
-                          value={option}
-                          onChange={(event) => updateQuizOption(questionIndex, optionIndex, event.target.value)}
-                          required
-                        />
-                        <button
-                          type="button"
-                          className="btn"
-                          disabled={question.options.length <= 2}
-                          onClick={() => {
-                            const options = question.options.filter((_, index) => index !== optionIndex);
-                            const correctOption = question.correctOption === optionIndex
-                              ? 0
-                              : question.correctOption > optionIndex
-                                ? question.correctOption - 1
-                                : question.correctOption;
-                            updateQuizQuestion(questionIndex, { options, correctOption });
-                          }}
-                        >
-                          Quitar
-                        </button>
-                      </div>
-                    ))}
+                          <button
+                            type="button"
+                            className="btn"
+                            disabled={question.options.length <= 2}
+                            onClick={() => {
+                              const options = question.options.filter((_, index) => index !== optionIndex);
+                              const correctOption = question.correctOption === optionIndex
+                                ? 0
+                                : question.correctOption > optionIndex
+                                  ? question.correctOption - 1
+                                  : question.correctOption;
+                              updateQuizQuestion(questionIndex, { options, correctOption });
+                            }}
+                          >
+                            Quitar
+                          </button>
+                        </div>
+                      ))}
+                      <button
+                        type="button"
+                        className="btn"
+                        disabled={question.options.length >= 4}
+                        onClick={() => updateQuizQuestion(questionIndex, { options: [...question.options, ""] })}
+                      >
+                        Agregar opción
+                      </button>
+                    </div>
+                    <label>
+                      Explicación después de responder (opcional)
+                      <textarea
+                        value={question.explanation}
+                        onChange={(event) => updateQuizQuestion(questionIndex, { explanation: event.target.value })}
+                      />
+                    </label>
                     <button
                       type="button"
                       className="btn"
-                      disabled={question.options.length >= 4}
-                      onClick={() => updateQuizQuestion(questionIndex, { options: [...question.options, ""] })}
+                      onClick={() => setGuideForm((current) => current && ({
+                        ...current,
+                        quizQuestions: current.quizQuestions.filter((_, index) => index !== questionIndex),
+                      }))}
                     >
-                      Agregar opción
+                      Eliminar pregunta
                     </button>
-                  </div>
-                  <label>
-                    Explicación después de responder (opcional)
-                    <textarea
-                      value={question.explanation}
-                      onChange={(event) => updateQuizQuestion(questionIndex, { explanation: event.target.value })}
+                  </fieldset>
+                ))}
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={guideForm.quizQuestions.length >= 2}
+                  onClick={() => setGuideForm({ ...guideForm, quizQuestions: [...guideForm.quizQuestions, emptyQuizQuestion()] })}
+                >
+                  Agregar pregunta
+                </button>
+                {!guideForm.quizQuestions.length && <small>Sin preguntas: esta guía mantiene la regla actual de completitud del 90 % del video.</small>}
+              </fieldset>
+              
+              <fieldset>
+                <legend>Roles que pueden ver esta guía</legend>
+                {(["aplicador", "coordinador"] as const).map((role) => (
+                  <label key={role} className="admin-inline-check">
+                    <input
+                      type="checkbox"
+                      checked={guideForm.allowedRoles.includes(role)}
+                      onChange={(event) => {
+                        const roles = event.target.checked
+                          ? [...guideForm.allowedRoles, role]
+                          : guideForm.allowedRoles.filter((item) => item !== role);
+                        setGuideForm({ ...guideForm, allowedRoles: roles });
+                      }}
                     />
+                    {role === "aplicador" ? "Aplicador" : "Coordinador"}
                   </label>
-                  <button
-                    type="button"
-                    className="btn"
-                    onClick={() => setGuideForm((current) => current && ({
-                      ...current,
-                      quizQuestions: current.quizQuestions.filter((_, index) => index !== questionIndex),
-                    }))}
-                  >
-                    Eliminar pregunta
-                  </button>
-                </fieldset>
-              ))}
-              <button
-                type="button"
-                className="btn"
-                disabled={guideForm.quizQuestions.length >= 2}
-                onClick={() => setGuideForm({ ...guideForm, quizQuestions: [...guideForm.quizQuestions, emptyQuizQuestion()] })}
-              >
-                Agregar pregunta
-              </button>
-              {!guideForm.quizQuestions.length && <small>Sin preguntas: esta guía mantiene la regla actual de completitud del 90 % del video.</small>}
-            </fieldset>
-            <fieldset>
-              <legend>Roles que pueden ver esta guía</legend>
-              {(["aplicador", "coordinador"] as const).map((role) => (
-                <label key={role} className="admin-inline-check">
+                ))}
+              </fieldset>
+              <fieldset>
+                <legend>Equipos que pueden ver esta guía</legend>
+                <p className="hint">Déjalo sin seleccionar para que la vean ATAL y ATM.</p>
+                {(["atal", "atm"] as const).map((teamId) => (
+                  <label key={teamId} className="admin-inline-check">
+                    <input
+                      type="checkbox"
+                      checked={guideForm.visibleToTeams.includes(teamId)}
+                      onChange={(event) => {
+                        const visibleToTeams = event.target.checked
+                          ? [...new Set([...guideForm.visibleToTeams, teamId])]
+                          : guideForm.visibleToTeams.filter((visibleTeamId) => visibleTeamId !== teamId);
+                        setGuideForm({ ...guideForm, visibleToTeams });
+                      }}
+                    />
+                    {teamId.toUpperCase()}
+                  </label>
+                ))}
+              </fieldset>
+              <label>Enlace de video (YouTube, Vimeo o MP4/WebM)<input value={guideForm.videoInput} onChange={(event) => setGuideForm({ ...guideForm, videoInput: event.target.value })} /></label>
+              {guideForm.oldStoragePath && <small>Video actual en bucket privado: {guideForm.oldStoragePath}</small>}
+              <label>O subir archivo MP4/WebM (máximo 50 MB)<input type="file" accept="video/mp4,video/webm" onChange={(event) => setGuideForm({ ...guideForm, file: event.target.files?.[0] ?? null })} /></label>
+              <label>Imagen de portada (URL HTTPS)<input type="url" value={guideForm.coverUrl} onChange={(event) => setGuideForm({ ...guideForm, coverUrl: event.target.value })} /></label>
+              <label className="admin-inline-check"><input type="checkbox" checked={guideForm.isPublished} onChange={(event) => setGuideForm({ ...guideForm, isPublished: event.target.checked })} />Publicada</label>
+              {guideForm.id && (
+                <label className="admin-inline-check">
                   <input
                     type="checkbox"
-                    checked={guideForm.allowedRoles.includes(role)}
-                    onChange={(event) => {
-                      const roles = event.target.checked
-                        ? [...guideForm.allowedRoles, role]
-                        : guideForm.allowedRoles.filter((item) => item !== role);
-                      setGuideForm({ ...guideForm, allowedRoles: roles });
-                    }}
+                    checked={guideForm.removeVideo}
+                    onChange={(event) => setGuideForm({
+                      ...guideForm,
+                      removeVideo: event.target.checked,
+                      videoInput: event.target.checked ? "" : guideForm.videoInput,
+                      file: event.target.checked ? null : guideForm.file,
+                    })}
                   />
-                  {role === "aplicador" ? "Aplicador" : "Coordinador"}
+                  Quitar el video actual
                 </label>
-              ))}
-            </fieldset>
-            <fieldset>
-              <legend>Equipos que pueden ver esta guía</legend>
-              <p className="hint">Déjalo sin seleccionar para que la vean ATAL y ATM.</p>
-              {(["atal", "atm"] as const).map((teamId) => (
-                <label key={teamId} className="admin-inline-check">
-                  <input
-                    type="checkbox"
-                    checked={guideForm.visibleToTeams.includes(teamId)}
-                    onChange={(event) => {
-                      const visibleToTeams = event.target.checked
-                        ? [...new Set([...guideForm.visibleToTeams, teamId])]
-                        : guideForm.visibleToTeams.filter((visibleTeamId) => visibleTeamId !== teamId);
-                      setGuideForm({ ...guideForm, visibleToTeams });
-                    }}
-                  />
-                  {teamId.toUpperCase()}
-                </label>
-              ))}
-            </fieldset>
-            <label>Enlace de video (YouTube, Vimeo o MP4/WebM)<input value={guideForm.videoInput} onChange={(event) => setGuideForm({ ...guideForm, videoInput: event.target.value })} /></label>
-            {guideForm.oldStoragePath && <small>Video actual en bucket privado: {guideForm.oldStoragePath}</small>}
-            <label>O subir archivo MP4/WebM (máximo 50 MB)<input type="file" accept="video/mp4,video/webm" onChange={(event) => setGuideForm({ ...guideForm, file: event.target.files?.[0] ?? null })} /></label>
-            <label>Imagen de portada (URL HTTPS)<input type="url" value={guideForm.coverUrl} onChange={(event) => setGuideForm({ ...guideForm, coverUrl: event.target.value })} /></label>
-            <label className="admin-inline-check"><input type="checkbox" checked={guideForm.isPublished} onChange={(event) => setGuideForm({ ...guideForm, isPublished: event.target.checked })} />Publicada</label>
-            {guideForm.id && (
-              <label className="admin-inline-check">
-                <input
-                  type="checkbox"
-                  checked={guideForm.removeVideo}
-                  onChange={(event) => setGuideForm({
-                    ...guideForm,
-                    removeVideo: event.target.checked,
-                    videoInput: event.target.checked ? "" : guideForm.videoInput,
-                    file: event.target.checked ? null : guideForm.file,
-                  })}
-                />
-                Quitar el video actual
-              </label>
-            )}
-            <p className="hint">Duración objetivo del video: mínimo 5 minutos, ideal alrededor de 5 y máximo 10. Verifica la duración antes de publicar; la aplicación no la valida automáticamente. Si aún no hay video, publica la guía como «Video pendiente». El avance se registra al cargar un video.</p>
-            <div className="admin-form-actions">
-              <button type="button" className="btn" onClick={() => setGuideForm(null)} disabled={busy}>Cancelar</button>
-              <button type="submit" className="btn pri" disabled={busy}>{busy ? "Guardando…" : "Guardar guía"}</button>
-            </div>
-          </form>
-        </div>
+              )}
+              <p className="hint">Duración objetivo del video: mínimo 5 minutos, ideal alrededor de 5 y máximo 10. Verifica la duración antes de publicar; la aplicación no la valida automáticamente. Si aún no hay video, publica la guía como «Video pendiente». El avance se registra al cargar un video.</p>
+              <div className="admin-form-actions">
+                <button type="button" className="btn" onClick={() => setGuideForm(null)} disabled={busy}>Cancelar</button>
+                <button type="submit" className="btn pri" disabled={busy}>{busy ? "Guardando…" : "Guardar guía"}</button>
+              </div>
+            </form>
+          </div>
+        </ModalOverlay>
       )}
     </section>
   );

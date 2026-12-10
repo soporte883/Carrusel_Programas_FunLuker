@@ -249,7 +249,7 @@ h1 { font-size: clamp(1.45rem, 3.2vw, 2rem); line-height: 1.2; letter-spacing: -
 .btn.pri:hover:not([disabled]) { filter: brightness(1.1); }
 .btn.del { color: var(--danger); }
 
-.ov { position: fixed; inset: 0; z-index: 50; background: rgba(30,16,8,.6); display: flex; align-items: center; justify-content: center; padding: calc(16px + env(safe-area-inset-top, 0px)) 16px calc(16px + env(safe-area-inset-bottom, 0px)); }
+.ov { position: fixed; inset: 0; z-index: 50; background: rgba(30,16,8,.6); display: flex; align-items: center; justify-content: center; padding: calc(16px + env(safe-area-inset-top, 0px)) 16px calc(16px + env(safe-area-inset-bottom, 0px)); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
 .md { background: var(--surface); border-radius: 14px; width: min(1080px, 100%); max-height: 100%; overflow: auto; box-shadow: 0 20px 50px rgba(0,0,0,.45); position: relative; border: 1px solid var(--line); }
 .guide { background: color-mix(in srgb, var(--c) 8%, var(--surface)); border-color: color-mix(in srgb, var(--c) 34%, var(--line)); border-top: 4px solid var(--c); }
 .md.login { width: min(400px, 100%); padding: 24px; }
@@ -425,8 +425,22 @@ h1 { font-size: clamp(1.45rem, 3.2vw, 2rem); line-height: 1.2; letter-spacing: -
 .admin-table td small { display: block; color: var(--muted); margin-top: 3px; overflow-wrap: anywhere; }
 .admin-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .admin-actions .btn { padding: 6px 10px; min-height: 34px; font-size: .8rem; }
-.admin-form-wrap { border-top: 1px solid var(--line); padding-top: 16px; }
-.admin-form { max-width: 680px; padding: 18px; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); }
+
+/* ============================================
+   FORMULARIO EN MODAL (MEJORADO)
+   ============================================ */
+.admin-form-wrap { 
+  background: var(--surface);
+  border-radius: 14px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
+  padding: 24px;
+  width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+  position: relative;
+}
+
+.admin-form { max-width: 680px; padding: 18px; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); margin: 0 auto; }
 .admin-form h3 { margin: 0; font-size: 1.05rem; }
 .admin-form select, .admin-filters select, .admin-filters input { font: inherit; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); }
 .admin-form fieldset { display: grid; gap: 8px; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
