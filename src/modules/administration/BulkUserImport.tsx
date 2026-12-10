@@ -31,13 +31,56 @@ interface BulkUserImportProps {
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
 
+// Generamos un archivo Excel (formato SpreadsheetML / XML) nativo. 
+// Al ser XML, Excel lo abre nativamente sin lanzar alertas de seguridad de "formato dañado".
 function downloadTemplate() {
-  const content = "\uFEFFnombre_completo;correo;rol;equipo;programas;coordinador_aplicacion\r\n"
-    + "Ejemplo Aplicador;aplicador@fundacionluker.org.co;aplicador;ATM;ALMERA;\r\n";
-  const url = URL.createObjectURL(new Blob([content], { type: "text/csv;charset=utf-8" }));
+  const xml = `<?xml version="1.0"?>
+<?mso-application progid="Excel.Sheet"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
+ xmlns:o="urn:schemas-microsoft-com:office:office"
+ xmlns:x="urn:schemas-microsoft-com:office:excel"
+ xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
+ <Styles>
+  <Style ss:ID="Header">
+   <Font ss:Bold="1" ss:Color="#FFFFFF"/>
+   <Interior ss:Color="#0A7AA8" ss:Pattern="Solid"/>
+  </Style>
+ </Styles>
+ <Worksheet ss:Name="Usuarios">
+  <Table>
+   <Row>
+    <Cell ss:StyleID="Header"><Data ss:Type="String">nombre_completo</Data></Cell>
+    <Cell ss:StyleID="Header"><Data ss:Type="String">correo</Data></Cell>
+    <Cell ss:StyleID="Header"><Data ss:Type="String">rol</Data></Cell>
+    <Cell ss:StyleID="Header"><Data ss:Type="String">equipo</Data></Cell>
+    <Cell ss:StyleID="Header"><Data ss:Type="String">programas</Data></Cell>
+    <Cell ss:StyleID="Header"><Data ss:Type="String">coordinador_aplicacion</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">Juan Pérez</Data></Cell>
+    <Cell><Data ss:Type="String">juan.perez@cpdcaldas.org</Data></Cell>
+    <Cell><Data ss:Type="String">aplicador</Data></Cell>
+    <Cell><Data ss:Type="String">ATM</Data></Cell>
+    <Cell><Data ss:Type="String">SISPAR, ALMERA, Mesa de Ayudas</Data></Cell>
+    <Cell><Data ss:Type="String">Daniela Montillo</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">Daniela Montillo</Data></Cell>
+    <Cell><Data ss:Type="String">coordinadorjunior.aprende@cpdcaldas.org</Data></Cell>
+    <Cell><Data ss:Type="String">coordinador</Data></Cell>
+    <Cell><Data ss:Type="String">ATM</Data></Cell>
+    <Cell><Data ss:Type="String">SISPAR, ALMERA, Mesa de Ayudas</Data></Cell>
+    <Cell><Data ss:Type="String"></Data></Cell>
+   </Row>
+  </Table>
+ </Worksheet>
+</Workbook>`;
+  
+  const blob = new Blob([xml], { type: "application/vnd.ms-excel" });
+  const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = "plantilla-carga-usuarios.csv";
+  link.download = "plantilla_carga_usuarios.xls";
   link.click();
   window.setTimeout(() => URL.revokeObjectURL(url), 0);
 }
@@ -60,7 +103,7 @@ export function BulkUserImport({ teams, programs, existingEmails, existingCoordi
     if (!file) return;
     setFileName(file.name);
     if (!file.name.toLowerCase().endsWith(".xlsx")) {
-      setFileError("Selecciona un archivo de Excel .xlsx.");
+      setFileError("Selecciona un archivo de Excel válido (.xlsx).");
       return;
     }
     if (file.size > MAX_FILE_SIZE) {
@@ -103,17 +146,17 @@ export function BulkUserImport({ teams, programs, existingEmails, existingCoordi
       <div className="admin-heading">
         <div>
           <h3 id="bulk-import-title">Carga masiva de usuarios</h3>
-          <p>El Excel puede incluir asesores, tutores/aplicadores y coordinadores de ATM o ATAL.</p>
+          <p>El Excel puede incluir aplicadores y coordinadores de ATM o ATAL.</p>
         </div>
-        <button type="button" className="btn" onClick={downloadTemplate}>Descargar plantilla CSV</button>
+        <button type="button" className="btn" onClick={downloadTemplate}>Descargar plantilla (Excel)</button>
       </div>
       <p className="hint">
-        Abre la plantilla en Excel y guárdala como .xlsx. Columnas obligatorias: nombre_completo, correo, rol, equipo y programas.
-        No agregues cédula, celular, contraseñas ni datos escolares: el portal no los necesita.
-        También acepta la hoja <strong>asesorestutoresaplicadores</strong>: usa las columnas <strong>nombre_completo</strong>,
-        <strong>Correo</strong>, <strong>perfil</strong> y <strong>programa</strong>. Los perfiles Asesor y Tutor se cargan como aplicadores.
-        Los coordinadores reciben las tres rutas para asignarlas al equipo; para relacionar un aplicador con su coordinador,
-        usa el nombre que aparece en <strong>coordinador_aplicacion</strong>.
+        La plantilla descargada ya viene en formato Excel (.xls). Ábrela, llena los datos y guárdala como <strong>.xlsx</strong> antes de subirla.
+        <br />
+        Columnas obligatorias: <strong>nombre_completo</strong>, <strong>correo</strong>, <strong>rol</strong>, <strong>equipo</strong> y <strong>programas</strong>.
+        Los roles deben ser <b>aplicador</b> o <b>coordinador</b>. Los equipos <b>ATAL</b> o <b>ATM</b>.
+        En <strong>programas</strong> escribe <b>SISPAR, ALMERA, Mesa de Ayudas</b>. Si es aplicador, escribe el nombre de su coordinador en <strong>coordinador_aplicacion</strong>.
+        <br />
         Máximo {MAX_BULK_USER_ROWS} usuarios y 5 MB por archivo.
       </p>
       <label>
