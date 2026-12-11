@@ -317,12 +317,12 @@ h1 { font-size: clamp(1.45rem, 3.2vw, 2rem); line-height: 1.2; letter-spacing: -
 .quiz-option-editor .admin-inline-check { font-size: .78rem; }
 .quiz-option-editor > input { min-width: 0; }
 .stp:disabled { opacity: .55; cursor: not-allowed; }
-.nov.locked { background: rgba(72, 36, 20, .9); }
+.nov.locked { background: rgb(169, 111, 86); color:#ffffff; border-radius: 8px; padding: 6px 12px; font-size: .82rem; font-weight: 600; display: inline-block; }
 .xs { position: absolute; right: 12px; top: 12px; z-index: 3; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--ink); box-shadow: var(--shadow); display: grid; place-items: center; }
 .fld { display: grid; gap: 12px; }
 .fld label { display: grid; gap: 4px; font-weight: 600; font-size: .88rem; }
 .fld input, .fld textarea { font: inherit; font-size: 16px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); width: 100%; }
-.fld small { color: var(--muted); font-weight: 400; }
+.fld small { color: var(--muted); font-weight: 500; font-size: .78rem; }
 .msg { color: var(--muted); font-size: .88rem; min-height: 1.2em; }
 .msg.err { color: var(--danger); }
 .foot { margin-top: 36px; color: var(--muted); font-size: .82rem; text-align: center; }
