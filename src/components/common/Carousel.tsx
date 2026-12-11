@@ -18,23 +18,19 @@ interface CarouselProps<T> {
   items: readonly T[];
   getId: (item: T) => string;
   getLabel: (item: T) => string;
-  /** Color de acento de cada tarjeta (variable CSS --c). */
   getColor?: (item: T) => string | undefined;
   renderCard: (item: T, index: number) => ReactNode;
   onPick: (index: number) => void;
-  /** Etiqueta accesible del carrusel. */
   label: string;
-  /** Variante grande usada en la portada con las tarjetas de programa. */
   home?: boolean;
   emptyMessage?: string;
 }
 
-const SWIPE_THRESHOLD_PX = 45;
+const SWIPE_THRESHOLD_PX = 40;
 const DRAG_VISUAL_LIMIT_PX = 180;
 const AUTO_ADVANCE_MS = 5000;
 const SNAP_BACK_MS = 220;
 
-/** Carrusel 3D con flechas, puntos, teclado y gesto de arrastre. */
 export function Carousel<T>({
   items,
   getId,
@@ -54,10 +50,10 @@ export function Carousel<T>({
   const [reducedMotion, setReducedMotion] = useState(false);
   const [motionOverride, setMotionOverride] = useState(false);
 
-  // Drag (swipe) con feedback visual
   const [dragOffset, setDragOffset] = useState(0);
   const [dragging, setDragging] = useState(false);
 
+  const stageRef = useRef<HTMLDivElement>(null);
   const startX = useRef<number | null>(null);
   const startY = useRef<number | null>(null);
   const isHorizontal = useRef<boolean | null>(null);
@@ -87,7 +83,7 @@ export function Carousel<T>({
     return () => mediaQuery.removeEventListener("change", updatePreference);
   }, []);
 
-  // Limpiar timer de "moved"
+  // Limpiar timer
   useEffect(() => {
     return () => {
       if (movedResetTimer.current) window.clearTimeout(movedResetTimer.current);
@@ -101,17 +97,32 @@ export function Carousel<T>({
     return () => window.clearInterval(timer);
   }, [autoPlay, focused, hovered, motionOverride, n, reducedMotion, dragging]);
 
+  // ¡MAGIA PARA LA TABLET! Escuchamos el evento touchmove nativo
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+
+    // Función que evita el scroll si estamos moviendo horizontalmente
+    const handleTouchMove = (e: TouchEvent) => {
+      if (isHorizontal.current) {
+        // Si ya decidimos que es horizontal, bloqueamos el scroll
+        e.preventDefault();
+      }
+    };
+
+    // passive: false es OBLIGATORIO para que preventDefault funcione
+    el.addEventListener("touchmove", handleTouchMove, { passive: false });
+
+    return () => {
+      el.removeEventListener("touchmove", handleTouchMove);
+    };
+  }, []);
+
   if (!n) return <p className="hint">{emptyMessage}</p>;
 
   const handleStageKey = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === "ArrowLeft") {
-      event.preventDefault();
-      step(-1);
-    }
-    if (event.key === "ArrowRight") {
-      event.preventDefault();
-      step(1);
-    }
+    if (event.key === "ArrowLeft") { event.preventDefault(); step(-1); }
+    if (event.key === "ArrowRight") { event.preventDefault(); step(1); }
   };
 
   const handleStageBlur = (event: FocusEvent<HTMLDivElement>) => {
@@ -119,7 +130,6 @@ export function Carousel<T>({
   };
 
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    // Ignora clicks sobre botones (flechas, dots, etc.)
     if ((event.target as HTMLElement).closest("button")) return;
     if (event.pointerType === "mouse" && event.button !== 0) return;
 
@@ -137,12 +147,10 @@ export function Carousel<T>({
     const dx = event.clientX - startX.current;
     const dy = event.clientY - startY.current;
 
-    // Decide dirección en los primeros px
     if (isHorizontal.current === null) {
       if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
       isHorizontal.current = Math.abs(dx) > Math.abs(dy);
       if (!isHorizontal.current) {
-        // Scroll vertical → cancela drag
         startX.current = null;
         startY.current = null;
         setDragging(false);
@@ -153,7 +161,9 @@ export function Carousel<T>({
 
     if (!isHorizontal.current) return;
 
-    // Feedback visual (con resistencia)
+    // Para navegadores de escritorio
+    if (event.cancelable) event.preventDefault();
+
     const limited = Math.max(-DRAG_VISUAL_LIMIT_PX, Math.min(DRAG_VISUAL_LIMIT_PX, dx));
     setDragOffset(limited);
   };
@@ -195,6 +205,7 @@ export function Carousel<T>({
   return (
     <div className={"car" + (home ? " home" : "")}>
       <div
+        ref={stageRef} // <-- Asignamos la referencia
         className={"stage" + (dragging ? " dragging" : "")}
         role="region"
         aria-label={label}
@@ -221,7 +232,6 @@ export function Carousel<T>({
           const isActive = i === active;
           const pick = () => (isActive ? onPick(i) : goTo(i));
 
-          // El dragOffset solo afecta a la tarjeta activa (feedback al dedo)
           const dragTranslate = isActive ? dragOffset : 0;
 
           return (
