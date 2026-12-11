@@ -25,17 +25,7 @@ export function GuideCard({ guide, position, total, percent, completed, unlocked
       
       {/* 1. Zona visual */}
       <div 
-        className="th" 
-        style={{ 
-          position: 'relative', 
-          background: 'color-mix(in srgb, var(--c) 15%, var(--soft))', 
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          overflow: 'hidden',
-          borderRadius: '12px'
-        }}
-      >
+        className="th">
         {/* Si hay video local, lo mostramos */}
         {guide.videoUrl && (
           <video 
@@ -43,7 +33,7 @@ export function GuideCard({ guide, position, total, percent, completed, unlocked
             preload="metadata" 
             muted 
             playsInline 
-            style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} 
+            className="cov"
           />
         )}
         
@@ -55,7 +45,6 @@ export function GuideCard({ guide, position, total, percent, completed, unlocked
             alt="" 
             loading="lazy" 
             onError={() => setImageError(true)} 
-            style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} 
           />
         )}
 
