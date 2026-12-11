@@ -6,6 +6,7 @@ import { SignOut as SignOutIcon } from "@phosphor-icons/react/dist/csr/SignOut";
 import { Sun as SunIcon } from "@phosphor-icons/react/dist/csr/Sun";
 import { UsersThree as UsersThreeIcon } from "@phosphor-icons/react/dist/csr/UsersThree";
 
+// 1. Agregamos 'currentSection' a las props
 interface HeaderProps {
   theme: Theme;
   user: AuthUser | null;
@@ -16,10 +17,26 @@ interface HeaderProps {
   onTeams: () => void;
   onTracking: () => void;
   adminOpen: boolean;
+  currentSection?: string; // <-- NUEVA PROP
 }
 
-export function Header({ theme, user, onToggleTheme, onHome, onSignOut, onAdmin, onTeams, onTracking, adminOpen }: HeaderProps) {
+export function Header({ 
+  theme, 
+  user, 
+  onToggleTheme, 
+  onHome, 
+  onSignOut, 
+  onAdmin, 
+  onTeams, 
+  onTracking, 
+  adminOpen,
+  currentSection // <-- LA RECIBIMOS
+}: HeaderProps) {
   const roleLabel = user?.role === "admin" ? "Administrador" : user?.role === "coordinador" ? "Coordinador" : "Aplicador";
+  
+  // 2. Lógica para saber si mostramos el botón de volver
+  const showBackButton = adminOpen || currentSection === "team-assignments" || currentSection === "tracking";
+
   return (
     <header className="top">
       <div>
@@ -48,18 +65,28 @@ export function Header({ theme, user, onToggleTheme, onHome, onSignOut, onAdmin,
           {theme === "dark" ? <SunIcon size={18} aria-hidden="true" /> : <MoonIcon size={18} aria-hidden="true" />}
           <span className="lbl"> {theme === "dark" ? "Claro" : "Oscuro"}</span>
         </button>
-        {user && (
+        
+        {/* 3. Mostramos el botón de volver si estamos en Admin, Equipos o Seguimiento */}
+        {showBackButton && (
+          <button
+            type="button"
+            className="adb"
+            onClick={onHome}
+            aria-label="Volver al portal"
+          >
+            <ArrowLeftIcon size={18} aria-hidden="true" />
+            <span className="lbl-long">Volver al portal</span>
+            <span className="lbl-short">Portal</span>
+          </button>
+        )}
+
+        {/* Botones de administración o coordinación (ocultamos el de "Mis equipos" si ya estamos en "Volver") */}
+        {user && !showBackButton && (
           user.role === "admin" ? (
-            <button
-              type="button"
-              className="adb"
-              onClick={onAdmin}
-              aria-label={adminOpen ? "Volver al portal" : "Administrar"}
-              aria-pressed={adminOpen}
-            >
-              {adminOpen ? <ArrowLeftIcon size={18} aria-hidden="true" /> : <UsersThreeIcon size={18} aria-hidden="true" />}
-              <span className="lbl-long">{adminOpen ? "Volver al portal" : "Administrar"}</span>
-              <span className="lbl-short">{adminOpen ? "Portal" : "Admin"}</span>
+            <button type="button" className="adb" onClick={onAdmin}>
+              <UsersThreeIcon size={18} aria-hidden="true" />
+              <span className="lbl-long">Administrar</span>
+              <span className="lbl-short">Admin</span>
             </button>
           ) : user.role === "coordinador" ? (
             <>
@@ -73,6 +100,7 @@ export function Header({ theme, user, onToggleTheme, onHome, onSignOut, onAdmin,
             </>
           ) : null
         )}
+
         {user && (
           <button type="button" className="adb" onClick={onSignOut} aria-label="Cerrar sesión">
             <SignOutIcon size={18} aria-hidden="true" />

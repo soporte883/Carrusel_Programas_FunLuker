@@ -65,6 +65,7 @@ export default function App() {
         onTracking={() => {
           if (user?.role === "admin" || user?.role === "coordinador") setSection("tracking");
         }}
+        currentSection={section}
       />
       <main className="wrap">
         {signOutError && <p className="msg err" role="alert">{signOutError}</p>}
