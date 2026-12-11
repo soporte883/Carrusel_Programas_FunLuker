@@ -7,7 +7,6 @@ import { ProgressBar } from "../../components/ui/ProgressBar";
 
 interface GuideCardProps {
   guide: Guide;
-  /** Posición (empezando en 1) dentro del programa. */
   position: number;
   total: number;
   percent: number;
@@ -24,20 +23,55 @@ export function GuideCard({ guide, position, total, percent, completed, unlocked
     <div className="wbody">
       
       {/* 1. Zona visual (Video / Portada) */}
-      <div className="th">
-        {guide.videoUrl && <video src={`${guide.videoUrl}#t=0.8`} preload="metadata" muted playsInline />}
-        {cover && <img className="cov" src={cover} alt="" loading="lazy" />}
+      <div 
+        className="th" 
+        style={{ 
+          position: 'relative', 
+          background: 'color-mix(in srgb, var(--c) 15%, var(--soft))', // Color de fondo si no hay imagen
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          overflow: 'hidden'
+        }}
+      >
+        {/* Si hay video local o portada, la mostramos */}
+        {guide.videoUrl && <video src={`${guide.videoUrl}#t=0.8`} preload="metadata" muted playsInline style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}
+        {cover && <img className="cov" src={cover} alt="" loading="lazy" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}
         
-        <span className="num">{position} / {total}</span>
+        {/* Overlay oscuro si está bloqueado */}
+        {!unlocked && (
+          <div style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.3)', zIndex: 1 }} />
+        )}
+
+        <span className="num" style={{ zIndex: 2 }}>{position} / {total}</span>
         
-        <span className="play">
-          <PlayIcon size={28} weight="fill" aria-hidden="true" />
+        {/* El botón de Play (siempre visible) */}
+        <span className="play" style={{ zIndex: 2, position: 'relative', opacity: unlocked ? 1 : 0.5 }}>
+          <PlayIcon size={40} weight="fill" aria-hidden="true" color="var(--ink)" />
         </span>
         
+        {/* BADGE BLOQUEADA MEJORADO */}
         {!unlocked ? (
-          <span className="nov locked"><LockKeyIcon size={14} aria-hidden="true" /> Bloqueada</span>
+          <span className="nov locked" style={{ 
+            display: 'flex', 
+            alignItems: 'center', 
+            gap: '6px', 
+            background: 'rgba(180, 30, 30, 0.95)', 
+            color: '#fff',
+            padding: '6px 14px',
+            borderRadius: '8px',
+            fontSize: '0.85rem',
+            fontWeight: 600,
+            boxShadow: '0 4px 10px rgba(0,0,0,0.3)',
+            zIndex: 3,
+            position: 'absolute',
+            bottom: '12px',
+            left: '12px'
+          }}>
+            <LockKeyIcon size={16} weight="fill" aria-hidden="true" color="#fff" /> Bloqueada
+          </span>
         ) : !hasVideo ? (
-          <span className="nov">Video pendiente</span>
+          <span className="nov" style={{ zIndex: 2, position: 'absolute', bottom: '12px', left: '12px' }}>Video pendiente</span>
         ) : null}
       </div>
 
@@ -72,10 +106,8 @@ export function GuideCard({ guide, position, total, percent, completed, unlocked
           </span>
         </div>
 
-        {/* Barra visual */}
         <ProgressBar value={percent} />
 
-        {/* Texto de acción inferior */}
         <em style={{ 
           fontSize: '0.85rem', 
           color: unlocked ? 'var(--brand)' : 'var(--muted)', 
