@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { Guide } from "../../types";
 import { Play as PlayIcon } from "@phosphor-icons/react/dist/csr/Play";
 import { LockKey as LockKeyIcon } from "@phosphor-icons/react/dist/csr/LockKey";
@@ -14,43 +15,64 @@ interface GuideCardProps {
   unlocked: boolean;
 }
 
-/** Contenido de cada tarjeta del carrusel de videos. */
 export function GuideCard({ guide, position, total, percent, completed, unlocked }: GuideCardProps) {
+  const [imageError, setImageError] = useState(false);
   const cover = guide.coverUrl ?? getYouTubeThumbnail(guide.embedUrl);
   const hasVideo = !!(guide.videoUrl || guide.embedUrl);
 
   return (
     <div className="wbody">
       
-      {/* 1. Zona visual (Video / Portada) */}
+      {/* 1. Zona visual */}
       <div 
         className="th" 
         style={{ 
           position: 'relative', 
-          background: 'color-mix(in srgb, var(--c) 15%, var(--soft))', // Color de fondo si no hay imagen
+          background: 'color-mix(in srgb, var(--c) 15%, var(--soft))', 
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          overflow: 'hidden'
+          overflow: 'hidden',
+          borderRadius: '12px'
         }}
       >
-        {/* Si hay video local o portada, la mostramos */}
-        {guide.videoUrl && <video src={`${guide.videoUrl}#t=0.8`} preload="metadata" muted playsInline style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}
-        {cover && <img className="cov" src={cover} alt="" loading="lazy" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}
+        {/* Si hay video local, lo mostramos */}
+        {guide.videoUrl && (
+          <video 
+            src={`${guide.videoUrl}#t=0.8`} 
+            preload="metadata" 
+            muted 
+            playsInline 
+            style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} 
+          />
+        )}
         
-        {/* Overlay oscuro si está bloqueado */}
-        {!unlocked && (
-          <div style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.3)', zIndex: 1 }} />
+        {/* Si hay portada y no ha fallado, la mostramos */}
+        {cover && !imageError && (
+          <img 
+            className="cov" 
+            src={cover} 
+            alt="" 
+            loading="lazy" 
+            onError={() => setImageError(true)} 
+            style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} 
+          />
         )}
 
-        <span className="num" style={{ zIndex: 2 }}>{position} / {total}</span>
+        {/* Capa oscura si está bloqueada */}
+        {!unlocked && (
+          <div style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.2)', zIndex: 1 }} />
+        )}
+
+        {/* Número de la guía */}
+        <span className="num" style={{ zIndex: 2, top: '12px', right: '12px' }}>{position} / {total}</span>
         
-        {/* El botón de Play (siempre visible) */}
+        {/* Icono de Play siempre visible en el centro */}
         <span className="play" style={{ zIndex: 2, position: 'relative', opacity: unlocked ? 1 : 0.5 }}>
-          <PlayIcon size={40} weight="fill" aria-hidden="true" color="var(--ink)" />
+          <PlayIcon size={48} weight="fill" aria-hidden="true" color={imageError || !cover ? "var(--ink)" : "#fff"} />
         </span>
         
-        {/* BADGE BLOQUEADA MEJORADO */}
+        {/* Etiqueta de Bloqueada o Video Pendiente */}
         {!unlocked ? (
           <span className="nov locked" style={{ 
             display: 'flex', 
@@ -75,7 +97,7 @@ export function GuideCard({ guide, position, total, percent, completed, unlocked
         ) : null}
       </div>
 
-      {/* 2. Textos separados (Título y Descripción) */}
+      {/* 2. Textos */}
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden', marginTop: '16px' }}>
         <h3 style={{ margin: '0 0 8px 0', fontSize: '1.25rem', fontWeight: 600, color: 'var(--ink)' }}>
           {guide.title}
@@ -94,9 +116,8 @@ export function GuideCard({ guide, position, total, percent, completed, unlocked
         </p>
       </div>
 
-      {/* 3. Barra de progreso (Siempre anclada abajo) */}
+      {/* 3. Progreso */}
       <div style={{ marginTop: 'auto', paddingTop: '16px', borderTop: '1px solid var(--line)' }}>
-        
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
           <span style={{ fontSize: '0.85rem', color: 'var(--muted)', fontWeight: 500 }}>
             {completed ? "Completada" : "Progreso"}
