@@ -3,7 +3,7 @@ import type { Guide, GuideQuizQuestion, Program, ProgramIconKey } from "../../ty
 import type { UserRole } from "../auth/authTypes";
 import { isSupabaseConfigured, requireSupabase } from "../../services/supabase";
 import { toEmbedUrl } from "../../utils/video";
-import { ModalOverlay } from "../../components/ui/Modal"; // <-- IMPORTANTE: Importamos el Modal
+import { ModalOverlay } from "../../components/ui/Modal";
 
 interface ProgramForm {
   id: string | null;
@@ -187,6 +187,22 @@ function parseVideoLink(value: string): { externalUrl: string | null; embedUrl: 
   throw new Error("Usa un enlace de YouTube/Vimeo o una URL directa MP4/WebM.");
 }
 
+async function uploadCover(file: File, guideId: string): Promise<string> {
+  const client = requireSupabase();
+  const fileExt = file.name.split('.').pop();
+  const fileName = `${guideId}-${crypto.randomUUID()}.${fileExt}`;
+  
+  const { error } = await client.storage.from("covers").upload(fileName, file, {
+    cacheControl: "3600",
+    upsert: false,
+  });
+
+  if (error) throw new Error("No se pudo subir la imagen de portada.");
+  
+  const { data } = client.storage.from("covers").getPublicUrl(fileName);
+  return data.publicUrl;
+}
+
 const emptyProgramForm = (): ProgramForm => ({
   id: null,
   name: "",
@@ -203,6 +219,7 @@ export function ContentManager() {
   const [selectedProgramId, setSelectedProgramId] = useState("");
   const [programForm, setProgramForm] = useState<ProgramForm | null>(null);
   const [guideForm, setGuideForm] = useState<GuideForm | null>(null);
+  const [coverFile, setCoverFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -315,6 +332,7 @@ export function ContentManager() {
 
   const startGuide = (guide?: ContentGuide) => {
     const programGuides = guides.filter((item) => item.programId === selectedProgramId);
+    setCoverFile(null); // Limpiamos archivo previo
     setGuideForm(
       guide
         ? {
@@ -424,6 +442,10 @@ export function ContentManager() {
       setError("Para quitar el video, elimina el archivo y el enlace del formulario.");
       return;
     }
+    if (coverFile && coverFile.size > 2 * 1024 * 1024) {
+      setError("La imagen de portada no puede pesar más de 2 MB.");
+      return;
+    }
 
     setBusy(true);
     setError("");
@@ -432,8 +454,15 @@ export function ContentManager() {
     let cleanupWarning = false;
     let guideSaved = false;
     let savedStoragePath: string | null = null;
+    let finalCoverUrl = coverUrl;
     try {
       const client = requireSupabase();
+      
+      // Subir portada si se seleccionó una nueva imagen
+      if (coverFile) {
+        finalCoverUrl = await uploadCover(coverFile, id);
+      }
+
       let videoStoragePath = guideForm.oldStoragePath ?? null;
       let videoExternalUrl: string | null = null;
       let embedUrl: string | null = null;
@@ -472,7 +501,7 @@ export function ContentManager() {
         video_external_url: videoExternalUrl,
         embed_url: embedUrl,
         source_link: sourceLink,
-        cover_url: coverUrl || null,
+        cover_url: finalCoverUrl || null,
         is_published: guideForm.isPublished,
         updated_at: new Date().toISOString(),
       };
@@ -507,6 +536,7 @@ export function ContentManager() {
             : "Guía guardada.",
       );
       setGuideForm(null);
+      setCoverFile(null);
       await load();
     } catch (cause) {
       let message = cause instanceof Error ? cause.message : "No se pudo guardar la guía.";
@@ -784,7 +814,11 @@ export function ContentManager() {
               <label>Enlace de video (YouTube, Vimeo o MP4/WebM)<input value={guideForm.videoInput} onChange={(event) => setGuideForm({ ...guideForm, videoInput: event.target.value })} /></label>
               {guideForm.oldStoragePath && <small>Video actual en bucket privado: {guideForm.oldStoragePath}</small>}
               <label>O subir archivo MP4/WebM (máximo 50 MB)<input type="file" accept="video/mp4,video/webm" onChange={(event) => setGuideForm({ ...guideForm, file: event.target.files?.[0] ?? null })} /></label>
-              <label>Imagen de portada (URL HTTPS)<input type="url" value={guideForm.coverUrl} onChange={(event) => setGuideForm({ ...guideForm, coverUrl: event.target.value })} /></label>
+              
+              <label>Imagen de portada (URL HTTPS) [Opcional]<input type="url" value={guideForm.coverUrl} onChange={(event) => setGuideForm({ ...guideForm, coverUrl: event.target.value })} /></label>
+              <label>O subir imagen de portada (JPG, PNG)<input type="file" accept="image/jpeg, image/png, image/webp" onChange={(event) => setCoverFile(event.target.files?.[0] ?? null)} /></label>
+              {coverFile && <small style={{ color: 'var(--brand)' }}>Archivo seleccionado: {coverFile.name}</small>}
+              
               <label className="admin-inline-check"><input type="checkbox" checked={guideForm.isPublished} onChange={(event) => setGuideForm({ ...guideForm, isPublished: event.target.checked })} />Publicada</label>
               {guideForm.id && (
                 <label className="admin-inline-check">
