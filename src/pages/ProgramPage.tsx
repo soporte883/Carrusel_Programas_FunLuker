@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import type { Guide, ProgressMap, ProgressReporter, Program } from "../types";
 import type { UserRole } from "../modules/auth/authTypes";
 import { Carousel } from "../components/common/Carousel";
@@ -32,55 +32,91 @@ export function ProgramPage({
   onBack,
 }: ProgramPageProps) {
   const [openIndex, setOpenIndex] = useState<number | null>(null);
+  const [verRutaCompleta, setVerRutaCompleta] = useState(false);
+
+  // Los aplicadores siempre ven solo su ruta; coordinadores/admin pueden ver todo
+  const puedeVerTodo = role !== "aplicador";
+  const mostrandoRutaCompleta = puedeVerTodo && verRutaCompleta;
+
+  const guidesVisibles = useMemo(() => {
+    if (mostrandoRutaCompleta) return guides;
+    return guides.filter((guide) => guide.allowedRoles.includes(role));
+  }, [guides, role, mostrandoRutaCompleta]);
+
   const closeGuide = useCallback(() => setOpenIndex(null), []);
-  const completed = guides.filter((guide) => isVideoCompleted(progress[guide.id])).length;
+
+  const completed = guidesVisibles.filter((guide) => isVideoCompleted(progress[guide.id])).length;
+
   const navigateTo = useCallback(
     (index: number) => {
-      if (isGuideUnlocked(guides, index, progress, role)) setOpenIndex(index);
+      const guide = guidesVisibles[index];
+      if (!guide) return;
+      // Si está en ruta completa, se permite abrir sin candado
+      if (mostrandoRutaCompleta || isGuideUnlocked(guidesVisibles, index, progress, role)) {
+        setOpenIndex(index);
+      }
     },
-    [guides, progress, role],
+    [guidesVisibles, progress, role, mostrandoRutaCompleta],
   );
 
   return (
     <div style={withCssVars({ "--c": program.color })}>
       <ProgramHeader program={program} onBack={onBack} />
-      <p className="pgs">
-        {completed} de {guides.length} guías completas en este programa
-      </p>
-      <ProgressBar value={(completed / Math.max(guides.length, 1)) * 100} label={`Avance de ${program.name}`} />
+
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "1rem", flexWrap: "wrap", marginBottom: "0.75rem" }}>
+        <p className="pgs" style={{ margin: 0 }}>
+          {completed} de {guidesVisibles.length} guías completas en este programa
+        </p>
+        {puedeVerTodo && (
+          <button
+            type="button"
+            className="btn"
+            onClick={() => setVerRutaCompleta((v) => !v)}
+          >
+            {mostrandoRutaCompleta ? "Ver solo mi ruta" : "Ver ruta completa"}
+          </button>
+        )}
+      </div>
+
+      <ProgressBar
+        value={(completed / Math.max(guidesVisibles.length, 1)) * 100}
+        label={`Avance de ${program.name}`}
+      />
 
       <Carousel<Guide>
         label={`Guías de ${program.name}`}
-        items={guides}
+        items={guidesVisibles}
         getId={(guide) => guide.id}
         getLabel={(guide) => guide.title}
         onPick={navigateTo}
-        emptyMessage="Aún no hay guías en este programa."
+        emptyMessage="Aún no hay guías disponibles para tu rol en este programa."
         renderCard={(guide, index) => (
           <GuideCard
             guide={guide}
             position={index + 1}
-            total={guides.length}
+            total={guidesVisibles.length}
             percent={Math.round(progress[guide.id]?.percent ?? 0)}
             completed={isVideoCompleted(progress[guide.id])}
-            unlocked={isGuideUnlocked(guides, index, progress, role)}
+            unlocked={mostrandoRutaCompleta || isGuideUnlocked(guidesVisibles, index, progress, role)}
           />
         )}
       />
-      <p className="hint">Desliza las tarjetas tipo Reels o deja que avancen solas; toca una guía para abrirla.</p>
+      <p className="hint">
+        Desliza las tarjetas tipo Reels o deja que avancen solas; toca una guía para abrirla.
+      </p>
 
-      {openIndex !== null && (
+      {openIndex !== null && guidesVisibles[openIndex] && (
         <ModalOverlay onClose={closeGuide}>
           <GuideModal
             program={program}
             role={role}
-            guides={guides}
-            index={Math.min(openIndex, guides.length - 1)}
+            guides={guidesVisibles}
+            index={openIndex}
             progress={progress}
             onReport={onReport}
             onVerifyQuizEligibility={onVerifyQuizEligibility}
             onQuizCompleted={onQuizCompleted}
-            onIndexChange={navigateTo}
+            onIndexChange={setOpenIndex}
             onClose={closeGuide}
           />
         </ModalOverlay>
