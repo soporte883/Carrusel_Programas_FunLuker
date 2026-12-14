@@ -69,7 +69,7 @@ export function HomePage({ catalog, progress, onOpenProgram }: HomePageProps) {
           <article>
             <span>01</span>
             <h3>Elige un programa</h3>
-            <p>Lee la descripción de SISPAR, ALMERA o Mesa de Ayudas y abre la ruta que necesitas.</p>
+            <p>Lee la descripción de SISPAR, ALMERA o Mesa de Servicio y abre la ruta que necesitas.</p>
           </article>
           <article>
             <span>02</span>

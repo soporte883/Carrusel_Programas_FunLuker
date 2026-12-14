@@ -418,7 +418,7 @@ grant execute on function public.coordinator_set_program_assignment(uuid, text, 
 insert into public.programs (id, name, description, color, icon, sort_order, team_id) values
   ('sispar', 'SISPAR', 'Rutas de capacitación para aplicadores, coordinadores y administradores.', '#f2a900', 'sispar', 1, null),
   ('almera', 'ALMERA', 'Rutas de capacitación para la aplicación móvil y el portal web.', '#3a9d3a', 'almera', 2, null),
-  ('mesa', 'Mesa de Ayudas', 'Rutas para solicitar y consultar apoyo operativo.', '#0c84b4', 'mesa', 3, null)
+  ('mesa', 'Mesa de Servicio', 'Rutas para solicitar y consultar apoyo operativo.', '#0c84b4', 'mesa', 3, null)
 on conflict (id) do update set
   name = excluded.name,
   description = excluded.description,
@@ -492,13 +492,13 @@ insert into public.guides (
   ('almera-edicion-modo-lectura', 'almera', 'Editar muestras y usar el modo de lectura', 'Guía de edición y consulta en modo de lectura. Video pendiente de producción.', 6, '["Procedimiento pendiente de validación con el equipo ALMERA."]'::jsonb, array['aplicador', 'coordinador'], true),
   ('almera-descargar-informacion', 'almera', 'Descargar información cargada', 'Guía para descargar información desde el portal web. Video pendiente de producción.', 7, '["Procedimiento pendiente de validación con el equipo ALMERA."]'::jsonb, array['aplicador', 'coordinador'], true),
   ('almera-filtrar-ordenar-seleccionar', 'almera', 'Usar filtros, orden y selección', 'Guía de usabilidad de la plataforma web. Video pendiente de producción.', 8, '["Procedimiento pendiente de validación con el equipo ALMERA."]'::jsonb, array['aplicador', 'coordinador'], true),
-  ('mesa-solicitar-apoyo', 'mesa', 'Solicitar apoyo en la Mesa de Ayudas', 'Guía para solicitar apoyo al equipo de servicio. Video pendiente de producción.', 1, '["Procedimiento pendiente de validación con el equipo de servicio."]'::jsonb, array['aplicador', 'coordinador'], true),
+  ('mesa-solicitar-apoyo', 'mesa', 'Solicitar apoyo en la Mesa de Servicio', 'Guía para solicitar apoyo al equipo de servicio. Video pendiente de producción.', 1, '["Procedimiento pendiente de validación con el equipo de servicio."]'::jsonb, array['aplicador', 'coordinador'], true),
   ('mesa-precarga-estudiantes', 'mesa', 'Solicitar una precarga de estudiantes', 'Ruta para solicitar apoyo con la precarga. Video pendiente de producción.', 2, '["Procedimiento pendiente de validación con el equipo de servicio."]'::jsonb, array['aplicador', 'coordinador'], true),
   ('mesa-ajustes-muestras', 'mesa', 'Solicitar ajustes de muestras', 'Ruta para solicitar el retiro, corrección, creación o eliminación de una muestra. Video pendiente de producción.', 3, '["Procedimiento pendiente de validación con el equipo de servicio."]'::jsonb, array['aplicador', 'coordinador'], true)
 on conflict (id) do nothing;
 
 update public.guides
-set title = 'Solicitar apoyo en la Mesa de Ayudas'
+set title = 'Solicitar apoyo en la Mesa de Servicio'
 where id = 'mesa-solicitar-apoyo' and program_id = 'mesa';
 
 delete from public.guides
@@ -606,6 +606,8 @@ create table if not exists public.progress (
   steps_completed jsonb not null default '[]'::jsonb,
   updated_at timestamptz default now(), primary key (user_id, slide_id));
 alter table public.progress add column if not exists steps_completed jsonb not null default '[]'::jsonb;
+-- La normalización de datos históricos no es un registro de avance de usuario.
+drop trigger if exists validate_guide_progress_before_write on public.progress;
 update public.progress
 set seconds = coalesce(seconds, 0),
     duration = coalesce(duration, 0),

@@ -5,6 +5,20 @@ import { useAuth } from "./AuthContext";
 import { CORPORATE_DOMAIN_HINT, validateEmailInput, validateLoginInput } from "./validation";
 import { isLocalSupabase } from "../../services/supabase";
 
+function AuthBrand() {
+  return (
+    <div className="auth-brand">
+      <div className="login-logo">
+        <img src="/img/luker.png" alt="Fundación Luker" />
+      </div>
+      <div className="auth-brand-copy">
+        <strong>Fundación Luker</strong>
+        <span>Centro de capacitación</span>
+      </div>
+    </div>
+  );
+}
+
 export function LoginPage() {
   const { signIn, resetPassword, isMock, authError } = useAuth();
   const [email, setEmail] = useState("");
@@ -49,7 +63,7 @@ export function LoginPage() {
       Swal.fire({
         icon: "success",
         title: "Correo enviado",
-        text: "Si la cuenta existe, recibirás un correo con las instrucciones para recuperar el acceso.",
+        text: "Si la cuenta existe, recibirás un enlace para recuperar el acceso al Centro de capacitación de Fundación Luker.",
         confirmButtonColor: "#d97706",
         confirmButtonText: "Entendido"
       });
@@ -68,14 +82,12 @@ export function LoginPage() {
   return (
     <div className="login-page">
       <form className="login-card fld" onSubmit={view === "login" ? submit : requestReset} noValidate>
-        <div className="login-logo">
-          <img src="/img/luker.png" alt="Fundación Luker" />
-        </div>
-        <h1>{view === "login" ? "Ingresa a tu centro de capacitación" : "Recupera tu contraseña"}</h1>
+        <AuthBrand />
+        <h1>{view === "login" ? "Ingresa al Centro de capacitación" : "Recupera el acceso al Centro de capacitación"}</h1>
         <p className="lead">
           {view === "login"
             ? "Ingresa con la cuenta corporativa que te asignó el administrador. Tu avance se guardará automáticamente."
-            : "Te enviaremos un enlace al correo asociado a tu cuenta."}
+            : "Te enviaremos un enlace para cambiar la contraseña de tu cuenta de Fundación Luker."}
         </p>
         {view === "reset" && isLocalSupabase && (
           <p className="test-hint" role="note">
@@ -172,7 +184,7 @@ export function PasswordRecoveryPage() {
       Swal.fire({
         icon: "success",
         title: "¡Contraseña actualizada!",
-        text: "Tu contraseña ha sido cambiada. Ya puedes ingresar a la plataforma.",
+        text: "La contraseña de tu cuenta del Centro de capacitación de Fundación Luker ya se actualizó. Al continuar volverás al inicio de sesión.",
         confirmButtonColor: "#d97706",
         confirmButtonText: "Ir al inicio de sesión",
         allowOutsideClick: false
@@ -194,11 +206,9 @@ export function PasswordRecoveryPage() {
   return (
     <div className="login-page">
       <form className="login-card fld" onSubmit={submit}>
-        <div className="login-logo">
-            <img src="/img/luker.png" alt="Fundación Luker" />
-        </div>
+        <AuthBrand />
         <h1>Define una nueva contraseña</h1>
-        <p className="lead">Por seguridad, elige una contraseña que no hayas usado antes.</p>
+        <p className="lead">Estás actualizando el acceso al Centro de capacitación de Fundación Luker. Elige una contraseña segura que no hayas usado antes.</p>
         <label>
           Nueva contraseña
           <input

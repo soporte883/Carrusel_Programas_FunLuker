@@ -567,7 +567,7 @@ export function ContentManager() {
       <div className="admin-heading">
         <div>
           <h2>Aplicaciones y contenido</h2>
-          <p>Organiza SISPAR, ALMERA y Mesa de Ayudas; publica guías y administra videos.</p>
+          <p>Organiza SISPAR, ALMERA y Mesa de Servicio; publica guías y administra videos.</p>
         </div>
         <button type="button" className="btn pri" onClick={() => setProgramForm({ ...emptyProgramForm(), sortOrder: programs.length + 1 })}>
           Nueva aplicación
@@ -654,7 +654,7 @@ export function ContentManager() {
                     }
                   }}
                 >
-                  <option value="sispar">SISPAR</option><option value="almera">ALMERA</option><option value="mesa">Mesa de Ayudas</option><option value="alen">Alen</option><option value="book">Libro</option><option value="calculator">Matemáticas</option>
+                  <option value="sispar">SISPAR</option><option value="almera">ALMERA</option><option value="mesa">Mesa de Servicio</option><option value="alen">Alen</option><option value="book">Libro</option><option value="calculator">Matemáticas</option>
                 </select>
               </label>
               <label>Orden<input type="number" min={1} value={programForm.sortOrder} onChange={(event) => setProgramForm({ ...programForm, sortOrder: Number(event.target.value) })} required /></label>

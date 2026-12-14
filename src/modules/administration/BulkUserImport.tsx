@@ -61,7 +61,7 @@ function downloadTemplate() {
     <Cell><Data ss:Type="String">juan.perez@cpdcaldas.org</Data></Cell>
     <Cell><Data ss:Type="String">aplicador</Data></Cell>
     <Cell><Data ss:Type="String">ATM</Data></Cell>
-    <Cell><Data ss:Type="String">SISPAR, ALMERA, Mesa de Ayudas</Data></Cell>
+    <Cell><Data ss:Type="String">SISPAR, ALMERA, Mesa de Servicio</Data></Cell>
     <Cell><Data ss:Type="String">Daniela Montillo</Data></Cell>
    </Row>
    <Row>
@@ -69,7 +69,7 @@ function downloadTemplate() {
     <Cell><Data ss:Type="String">coordinadorjunior.aprende@cpdcaldas.org</Data></Cell>
     <Cell><Data ss:Type="String">coordinador</Data></Cell>
     <Cell><Data ss:Type="String">ATM</Data></Cell>
-    <Cell><Data ss:Type="String">SISPAR, ALMERA, Mesa de Ayudas</Data></Cell>
+    <Cell><Data ss:Type="String">SISPAR, ALMERA, Mesa de Servicio</Data></Cell>
     <Cell><Data ss:Type="String"></Data></Cell>
    </Row>
   </Table>
@@ -155,7 +155,7 @@ export function BulkUserImport({ teams, programs, existingEmails, existingCoordi
         <br />
         Columnas obligatorias: <strong>nombre_completo</strong>, <strong>correo</strong>, <strong>rol</strong>, <strong>equipo</strong> y <strong>programas</strong>.
         Los roles deben ser <b>aplicador</b> o <b>coordinador</b>. Los equipos <b>ATAL</b> o <b>ATM</b>.
-        En <strong>programas</strong> escribe <b>SISPAR, ALMERA, Mesa de Ayudas</b>. Si es aplicador, escribe el nombre de su coordinador en <strong>coordinador_aplicacion</strong>.
+        En <strong>programas</strong> escribe <b>SISPAR, ALMERA, Mesa de Servicio</b>. Si es aplicador, escribe el nombre de su coordinador en <strong>coordinador_aplicacion</strong>.
         <br />
         Máximo {MAX_BULK_USER_ROWS} usuarios y 5 MB por archivo.
       </p>

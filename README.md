@@ -1,6 +1,6 @@
 # Centro de capacitación · Fundación Luker
 
-Portal responsive de formación construido con React, TypeScript, Vite y Supabase. Presenta únicamente SISPAR, ALMERA y Mesa de Ayudas mediante carruseles de programas y guías.
+Portal responsive de formación construido con React, TypeScript, Vite y Supabase. Presenta únicamente SISPAR, ALMERA y Mesa de Servicio mediante carruseles de programas y guías.
 
 > Este portal enseña a usar esos sistemas; no reemplaza ni implementa sus funciones operativas.
 
@@ -18,17 +18,17 @@ Portal responsive de formación construido con React, TypeScript, Vite y Supabas
 - Auditoría de inicio/reanudación/cierre de sesión y descarga de reportes. Los administradores ven todos los eventos; los coordinadores solo los de personas de sus equipos. El historial no incluye contraseñas ni posiciones de video.
 - RLS en Supabase para perfiles, catálogo, asignaciones, progreso, actividad y archivos privados.
 
-El catálogo visible contiene solo SISPAR, ALMERA y Mesa de Ayudas. SISPAR y Mesa de Ayudas muestran las mismas guías a ambos equipos; ALMERA puede tener guías comunes y otras limitadas a ATAL o ATM. Los nombres de los equipos no aparecen como aplicaciones separadas.
+El catálogo visible contiene solo SISPAR, ALMERA y Mesa de Servicio. SISPAR y Mesa de Servicio muestran las mismas guías a ambos equipos; ALMERA puede tener guías comunes y otras limitadas a ATAL o ATM. Los nombres de los equipos no aparecen como aplicaciones separadas.
 
 ## Roles y rutas
 
-- **Aplicador:** guías de SISPAR, ALMERA y Mesa de Ayudas que tenga asignadas.
+- **Aplicador:** guías de SISPAR, ALMERA y Mesa de Servicio que tenga asignadas.
 - **Coordinador:** puede asignar rutas a aplicadores activos que pertenezcan a sus equipos. Solo puede asignar aplicaciones que el administrador también le haya asignado; el seguimiento queda limitado a sus equipos.
 - **Administrador:** acceso al catálogo, todas las rutas, usuarios, asignaciones y reportes.
 
 Los permisos efectivos están en RLS y en una RPC validada en servidor, no solo en la interfaz. En Usuarios y aplicaciones el administrador asigna equipos y aplicaciones por separado. Para que un coordinador gestione aplicadores debe asignarle al menos un equipo y las aplicaciones que puede administrar. En el gestor de contenido, una guía sin equipos seleccionados es común; una guía con ATAL o ATM seleccionado solo aparece a personas de ese equipo.
 
-La carga masiva acepta archivos `.xlsx` de hasta 100 personas y 5 MB. Cada fila debe incluir nombre, correo, rol (`aplicador` o `coordinador`), equipo (`ATAL` o `ATM`) y aplicaciones (`SISPAR`, `ALMERA` o `Mesa de Ayudas`; separa varias con `|`). Para aplicadores, `coordinador_aplicacion` puede enlazarlos a un coordinador activo; crea primero los coordinadores. Descarga la plantilla CSV desde Usuarios y aplicaciones, ábrela en Excel y guárdala como libro `.xlsx`. El archivo se valida antes de crear cuentas; los errores se muestran por fila y las cuentas se procesan una por una. No incluyas cédulas, celulares, contraseñas ni datos escolares: no se necesitan en el portal. Configura SMTP antes de importar lotes para asegurar que las personas reciban el enlace de contraseña.
+La carga masiva acepta archivos `.xlsx` de hasta 100 personas y 5 MB. Cada fila debe incluir nombre, correo, rol (`aplicador` o `coordinador`), equipo (`ATAL` o `ATM`) y aplicaciones (`SISPAR`, `ALMERA` o `Mesa de Servicio`; separa varias con `|`). Para aplicadores, `coordinador_aplicacion` puede enlazarlos a un coordinador activo; crea primero los coordinadores. Descarga la plantilla CSV desde Usuarios y aplicaciones, ábrela en Excel y guárdala como libro `.xlsx`. El archivo se valida antes de crear cuentas; los errores se muestran por fila y las cuentas se procesan una por una. No incluyas cédulas, celulares, contraseñas ni datos escolares: no se necesitan en el portal. Configura SMTP antes de importar lotes para asegurar que las personas reciban el enlace de contraseña.
 
 ## Desarrollo local
 
@@ -69,8 +69,8 @@ npm run build
 
 Primero usa un proyecto de **pruebas** y respalda cualquier base que ya tenga datos. La configuración permite `cpdcaldas.org`, `fundacionluker.org.co`, `funluker.org`, `funluker.org.co` y, temporalmente, `gmail.com`. El autorregistro debe permanecer desactivado; las cuentas Gmail solo se crean desde la administración por un administrador autenticado. No ejecutes el SQL contra producción sin revisión y respaldo.
 
-1. Revisa las políticas y ejecuta `supabase/setup.sql` desde el SQL Editor del proyecto correcto. Crea/actualiza tablas, RLS, Storage, equipos ATAL/ATM y las tres rutas visibles, incluida la tabla nueva de auditoría. Si ya configuraste Supabase, vuelve a ejecutar este SQL actualizado en staging antes de iniciar sesión con esta versión. Las guías antiguas con nombre específico de ATM/ATAL se retiran de ALMERA y las guías restantes quedan comunes a ambos equipos; las asignaciones antiguas `atal`/`atm` se convierten en acceso a SISPAR, ALMERA y Mesa de Ayudas. Conserva los registros de avance históricos.
-2. En Supabase Auth, desactiva el autorregistro, configura un SMTP autorizado por la organización y registra la URL pública exacta del portal en `Site URL` y en las URLs de redirección permitidas. Configura `APP_BASE_URL` con esa misma URL pública y `CORPORATE_DOMAINS` como secretos de la Edge Function `manage-users`; despliega la función en el proyecto correcto. En el frontend de producción usa la URL y la clave pública `anon`/publishable de ese proyecto, nunca la clave `service_role`. Sin proyecto remoto, SMTP y URL pública, los correos no llegarán a bandejas reales.
+1. Revisa las políticas y ejecuta `supabase/setup.sql` desde el SQL Editor del proyecto correcto. Crea/actualiza tablas, RLS, Storage, equipos ATAL/ATM y las tres rutas visibles, incluida la tabla nueva de auditoría. Si ya configuraste Supabase, vuelve a ejecutar este SQL actualizado en staging antes de iniciar sesión con esta versión. Las guías antiguas con nombre específico de ATM/ATAL se retiran de ALMERA y las guías restantes quedan comunes a ambos equipos; las asignaciones antiguas `atal`/`atm` se convierten en acceso a SISPAR, ALMERA y Mesa de Servicio. Conserva los registros de avance históricos.
+2. En Supabase Auth, desactiva el autorregistro, configura un SMTP autorizado por la organización y registra la URL pública exacta del portal en `Site URL` y en las URLs de redirección permitidas. Para personalizar la recuperación en el proyecto remoto, abre **Authentication → Email Templates → Reset Password**, configura el asunto “Restablece tu contraseña | Centro de capacitación - Fundación Luker” y pega el contenido de `supabase/templates/recovery.html`. Configura allí el SMTP con una dirección remitente institucional verificada y el nombre “Fundación Luker - Centro de capacitación”; no uses una cuenta personal ni guardes credenciales SMTP en el repositorio. Configura `APP_BASE_URL` con esa misma URL pública y `CORPORATE_DOMAINS` como secretos de la Edge Function `manage-users`; despliega la función en el proyecto correcto. En el frontend de producción usa la URL y la clave pública `anon`/publishable de ese proyecto, nunca la clave `service_role`. Sin proyecto remoto, SMTP y URL pública, los correos no llegarán a bandejas reales.
 3. Crea el primer usuario administrador desde un canal confiable, confirma su UUID y asígnale el rol en SQL Editor:
 
    ```sql
@@ -99,7 +99,7 @@ Primero usa un proyecto de **pruebas** y respalda cualquier base que ya tenga da
    ```
 
    Comprueba en Supabase que `SUPABASE_URL`, `SUPABASE_ANON_KEY` y `SUPABASE_SERVICE_ROLE_KEY` estén disponibles para la Edge Function. La clave `service_role` solo puede residir en el entorno seguro del servidor.
-6. Desde Usuarios y aplicaciones, asigna equipo y rutas a coordinadores/aplicadores. La carga masiva lee la primera hoja y admite `Asesor`, `Tutor` y `Coordinador`; las filas activas con correo y equipo válidos se pueden importar juntas. Crea primero a los coordinadores y luego enlaza cada aplicador con `coordinador_aplicacion` (la coincidencia de nombre debe ser única). Un coordinador importado queda autorizado para gestionar SISPAR, ALMERA y Mesa de Ayudas; eso no asigna automáticamente esas rutas a los aplicadores. En “Mis equipos y rutas” ve todo su equipo o filtra sus aplicadores asignados y activa/retira rutas individualmente. Valida ambos equipos y los tres roles antes de cargar información real.
+6. Desde Usuarios y aplicaciones, asigna equipo y rutas a coordinadores/aplicadores. La carga masiva lee la primera hoja y admite `Asesor`, `Tutor` y `Coordinador`; las filas activas con correo y equipo válidos se pueden importar juntas. Crea primero a los coordinadores y luego enlaza cada aplicador con `coordinador_aplicacion` (la coincidencia de nombre debe ser única). Un coordinador importado queda autorizado para gestionar SISPAR, ALMERA y Mesa de Servicio; eso no asigna automáticamente esas rutas a los aplicadores. En “Mis equipos y rutas” ve todo su equipo o filtra sus aplicadores asignados y activa/retira rutas individualmente. Valida ambos equipos y los tres roles antes de cargar información real.
 
 ### Publicar la interfaz en Vercel (staging)
 

@@ -253,7 +253,7 @@ otp_expiry = 3600
 # PLANTILLA DE CORREO DE RECUPERACIÓN (NUEVO)
 # =====================================================================
 [auth.email.template.recovery]
-subject = "Recupera tu contraseña - Fundación Luker"
+subject = "Restablece tu contraseña | Centro de capacitación - Fundación Luker"
 content_path = "./supabase/templates/recovery.html"
 
 # Uncomment to customize notification email template

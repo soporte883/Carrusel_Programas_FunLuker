@@ -365,6 +365,10 @@ h1 { font-size: clamp(1.45rem, 3.2vw, 2rem); line-height: 1.2; letter-spacing: -
 .login-card .lead { margin: 0; color: var(--muted); font-size: .92rem; }
 .login-logo { width: 60px; height: 60px; border-radius: 14px; background: #fff; border: 1px solid var(--line); padding: 5px; }
 .login-logo img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.auth-brand { display: flex; align-items: center; gap: 12px; }
+.auth-brand-copy { display: grid; gap: 2px; }
+.auth-brand-copy strong { font-size: 1rem; }
+.auth-brand-copy span { color: var(--brand); font-weight: 700; font-size: .9rem; }
 .pw-row { display: flex; gap: 8px; align-items: stretch; }
 .pw-row .btn { flex: none; }
 .test-hint { margin: 0; padding: 10px 12px; border-left: 3px solid var(--luker-yellow); background: var(--warn-bg); color: var(--warn-ink); font-size: .8rem; border-radius: 0 8px 8px 0; overflow-wrap: anywhere; }

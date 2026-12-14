@@ -169,7 +169,7 @@ export function parseBulkUserRows(
     if (programTokens.length === 0) {
       errors.push("Asigna al menos una aplicación en la columna programas.");
     } else if (mappedProgramIds.some((id) => id === null)) {
-      errors.push("Hay una aplicación desconocida o inactiva; usa SISPAR, ALMERA o Mesa de Ayudas.");
+      errors.push("Hay una aplicación desconocida o inactiva; usa SISPAR, ALMERA o Mesa de Servicio.");
     }
 
     return {

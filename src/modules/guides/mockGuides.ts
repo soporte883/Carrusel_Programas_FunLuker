@@ -129,7 +129,7 @@ const ALMERA_GUIDES: readonly GuideSeed[] = [
 const SERVICE_GUIDES: readonly GuideSeed[] = [
   {
     id: "mesa-solicitar-apoyo",
-    title: "Solicitar apoyo en la Mesa de Ayudas",
+    title: "Solicitar apoyo en la Mesa de Servicio",
     description: "Guía para solicitar apoyo al equipo de servicio. Video pendiente.",
     allowedRoles: FIELD_ROLES,
   },
@@ -150,5 +150,5 @@ const SERVICE_GUIDES: readonly GuideSeed[] = [
 export const MOCK_GUIDES: readonly Guide[] = [
   ...buildGuides("sispar", "SISPAR", SISPAR_GUIDES),
   ...buildGuides("almera", "ALMERA", ALMERA_GUIDES),
-  ...buildGuides("mesa", "Mesa de Ayudas", SERVICE_GUIDES),
+  ...buildGuides("mesa", "Mesa de Servicio", SERVICE_GUIDES),
 ];

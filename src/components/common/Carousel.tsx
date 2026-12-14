@@ -28,7 +28,7 @@ interface CarouselProps<T> {
 
 const SWIPE_THRESHOLD_PX = 40;
 const DRAG_VISUAL_LIMIT_PX = 180;
-const AUTO_ADVANCE_MS = 5000;
+const AUTO_ADVANCE_MS = 2500;
 const SNAP_BACK_MS = 220;
 
 export function Carousel<T>({

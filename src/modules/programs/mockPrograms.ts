@@ -20,7 +20,7 @@ export const MOCK_PROGRAMS: readonly Program[] = [
   },
   {
     id: "mesa",
-    name: "Mesa de Ayudas",
+    name: "Mesa de Servicio",
     color: "#0c84b4",
     description: "Guías para solicitar apoyo y consultar el servicio.",
     icon: "mesa",
