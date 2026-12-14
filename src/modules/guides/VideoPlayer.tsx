@@ -179,6 +179,7 @@ export function VideoPlayer({ guide, startAt, onTick }: VideoPlayerProps) {
         width: "100%",
         height: "100%",
         playerVars: {
+          controls: 0,
           rel: 0,
           playsinline: 1,
           origin: window.location.origin,

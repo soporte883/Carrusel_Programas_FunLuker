@@ -1045,7 +1045,7 @@ export function ContentManager() {
                   Quitar el video actual
                 </label>
               )}
-              <p className="hint">Duración objetivo del video: mínimo 5 minutos, ideal alrededor de 5 y máximo 10. Verifica la duración antes de publicar; la aplicación no la valida automáticamente. Si aún no hay video, publica la guía como «Video pendiente». El avance se registra al cargar un video.</p>
+              <p className="hint">Duración objetivo del video: de 2 a 4 minutos. Verifica la duración antes de publicar; la aplicación no la valida automáticamente. Usa solo datos ficticios. Si aún no hay video, publica la guía como «Video pendiente». El avance se registra al cargar un video.</p>
               <div className="admin-form-actions">
                 <button type="button" className="btn" onClick={() => setGuideForm(null)} disabled={busy}>Cancelar</button>
                 <button type="submit" className="btn pri" disabled={busy}>{busy ? "Guardando…" : "Guardar guía"}</button>

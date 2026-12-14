@@ -9,7 +9,7 @@ export function Footer() {
       {authService.isMock
         ? "Demostración local · no usar con cuentas reales"
         : isSupabaseConfigured
-          ? "Conexión a Supabase configurada"
+          ? "Configuración de Supabase detectada"
           : "Supabase no está configurado"}
     </p>
   );
