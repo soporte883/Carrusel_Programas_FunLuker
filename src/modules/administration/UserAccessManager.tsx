@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { ArrowsClockwise as ArrowsClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
 import { PencilSimple as PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { Plus as PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
@@ -35,6 +35,7 @@ interface ProfileForm {
   active: boolean;
   programIds: string[];
   teamIds: string[];
+  coordinatorName: string; // NUEVO: nombre del coordinador asignado
 }
 
 const emptyForm = (): ProfileForm => ({
@@ -45,6 +46,7 @@ const emptyForm = (): ProfileForm => ({
   active: true,
   programIds: [],
   teamIds: [],
+  coordinatorName: "",
 });
 
 const isRole = (value: unknown): value is UserRole =>
@@ -147,6 +149,12 @@ export function UserAccessManager() {
     void load();
   }, [load]);
 
+  // Coordinadores activos para el dropdown
+  const coordinadoresActivos = useMemo(
+    () => profiles.filter((p) => p.role === "coordinador" && p.active),
+    [profiles]
+  );
+
   const invokeManager = async (payload: Record<string, unknown>) => {
     const { data, error: invokeError } = await requireSupabase().functions.invoke("manage-users", { body: payload });
     if (invokeError) throw new Error(`No se pudo completar la operación: ${invokeError.message}`);
@@ -206,6 +214,7 @@ export function UserAccessManager() {
               role: form.role,
               programIds: form.programIds,
               teamIds: form.teamIds,
+              coordinatorName: form.role === "aplicador" ? form.coordinatorName || undefined : undefined,
             },
       );
       setNotice(result?.message ?? "Se guardaron los cambios.");
@@ -323,6 +332,17 @@ export function UserAccessManager() {
     });
   };
 
+  const resumen = form ? (
+    <div className="test-hint" style={{ background: "var(--brand-soft)", color: "var(--brand)", borderLeft: "3px solid var(--brand)" }}>
+      <b>Resumen:</b> {form.fullName || "(Nombre)"} → {form.role} →{" "}
+      {form.teamIds.length > 0 ? form.teamIds.map((id) => teams.find((t) => t.id === id)?.name ?? id).join(", ") : "Sin equipo"}{" "}
+      {form.role === "aplicador" && form.coordinatorName && (
+        <> → Coordinador: {form.coordinatorName}</>
+      )}{" "}
+      → Rutas: {form.programIds.length > 0 ? form.programIds.map((id) => programs.find((p) => p.id === id)?.name ?? id).join(", ") : "Ninguna"}
+    </div>
+  ) : null;
+
   return (
     <section className="admin-panel">
       <div className="admin-heading">
@@ -399,6 +419,7 @@ export function UserAccessManager() {
                           active: profile.active,
                           programIds: profile.programIds,
                           teamIds: profile.teamIds,
+                          coordinatorName: "",
                         });
                       }}
                     >
@@ -439,13 +460,30 @@ export function UserAccessManager() {
             <label>
               Rol
               <select value={form.role} onChange={(event) => {
-                if (isRole(event.target.value)) setForm({ ...form, role: event.target.value });
+                if (isRole(event.target.value)) setForm({ ...form, role: event.target.value, coordinatorName: "" });
               }}>
                 <option value="aplicador">Aplicador</option>
                 <option value="coordinador">Coordinador</option>
                 <option value="admin">Administrador</option>
               </select>
             </label>
+
+            {form.role === "aplicador" && (
+              <label>
+                Coordinador asignado
+                <select
+                  value={form.coordinatorName}
+                  onChange={(event) => setForm({ ...form, coordinatorName: event.target.value })}
+                >
+                  <option value="">— Sin asignar —</option>
+                  {coordinadoresActivos.map((c) => (
+                    <option key={c.userId} value={c.fullName}>{c.fullName}</option>
+                  ))}
+                </select>
+                <small>Opcional. Si lo asignas, el coordinador podrá ver a este aplicador en su panel.</small>
+              </label>
+            )}
+
             {form.userId && (
               <label className="admin-inline-check">
                 <input type="checkbox" checked={form.active} onChange={(event) => setForm({ ...form, active: event.target.checked })} />
@@ -470,6 +508,7 @@ export function UserAccessManager() {
                 </label>
               ))}
             </fieldset>
+            {resumen}
             <div className="admin-form-actions">
               <button type="button" className="btn" onClick={() => setForm(null)} disabled={busy}>Cancelar</button>
               <button type="submit" className="btn pri" disabled={busy}>{busy ? "Guardando…" : "Guardar"}</button>

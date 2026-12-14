@@ -165,7 +165,7 @@ export function TeamAssignments({ userId }: { userId: string }) {
       <div className="admin-heading">
         <div>
           <h2><UsersThreeIcon size={24} weight="duotone" aria-hidden="true" /> Mis equipos y rutas</h2>
-          <p>Consulta todo tu equipo o filtra los aplicadores asignados a tu nombre; administra sus rutas individualmente.</p>
+          <p>Aquí ves a los aplicadores de tus equipos. Haz clic en «Asignar» para darles acceso a una ruta (SISPAR, ALMERA, Mesa). Si ya está asignada, aparece en azul.</p>
         </div>
         <button type="button" className="btn" onClick={() => void load()} disabled={loading}>Actualizar</button>
       </div>
