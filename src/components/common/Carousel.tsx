@@ -28,7 +28,7 @@ interface CarouselProps<T> {
 
 const SWIPE_THRESHOLD_PX = 40;
 const DRAG_VISUAL_LIMIT_PX = 180;
-const AUTO_ADVANCE_MS = 2500;
+const AUTO_ADVANCE_MS = 2000;
 const SNAP_BACK_MS = 220;
 
 export function Carousel<T>({
@@ -45,7 +45,6 @@ export function Carousel<T>({
   const n = items.length;
   const [cursor, setCursor] = useState(0);
   const [autoPlay, setAutoPlay] = useState(true);
-  const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [motionOverride, setMotionOverride] = useState(false);
@@ -92,10 +91,10 @@ export function Carousel<T>({
 
   // Autoplay
   useEffect(() => {
-    if (n < 2 || !autoPlay || hovered || focused || dragging || (reducedMotion && !motionOverride)) return;
+    if (n < 2 || !autoPlay || focused || dragging || (reducedMotion && !motionOverride)) return;
     const timer = window.setInterval(() => setCursor((c) => c + 1), AUTO_ADVANCE_MS);
     return () => window.clearInterval(timer);
-  }, [autoPlay, focused, hovered, motionOverride, n, reducedMotion, dragging]);
+  }, [autoPlay, focused, motionOverride, n, reducedMotion, dragging]);
 
   // ¡MAGIA PARA LA TABLET! Escuchamos el evento touchmove nativo
   useEffect(() => {
@@ -211,8 +210,6 @@ export function Carousel<T>({
         aria-label={label}
         aria-roledescription="carrusel"
         tabIndex={0}
-        onPointerEnter={() => setHovered(true)}
-        onPointerLeave={() => setHovered(false)}
         onFocusCapture={() => setFocused(true)}
         onBlurCapture={handleStageBlur}
         onPointerDown={onPointerDown}

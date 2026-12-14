@@ -23,7 +23,7 @@
     /* Fuente principal */
     body {
       font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-      background-color: #f4f4f5; /* Fondo gris claro para contrastar con la tarjeta blanca */
+      background-color: #f7f4ef;
       margin: 0;
       padding: 40px 10px;
       line-height: 1.6;
@@ -41,18 +41,19 @@
       border: 1px solid #e5e7eb;
     }
 
-    /* Cabecera oscura */
+    /* Encabezado de marca */
     .header {
-      background-color: #1e120a; /* Color oscuro corporativo */
-      padding: 40px 20px;
+      background-color: #ffffff;
+      padding: 28px 20px;
       text-align: center;
+      border-bottom: 4px solid #e32014;
     }
 
-    /* Texto del logo (o imagen si prefieres) */
+    /* Nombre de la plataforma */
     .header h1 {
-      color: #ffffff;
-      margin: 0;
-      font-size: 24px;
+      color: #54240c;
+      margin: 12px 0 0;
+      font-size: 20px;
       font-weight: 600;
       letter-spacing: 0.5px;
     }
@@ -83,7 +84,7 @@
 
     .btn {
       display: inline-block;
-      background-color: #d97706; /* Naranja Luker */
+      background-color: #54240c;
       color: #ffffff !important; /* Importante para que los correos no cambien el color del texto */
       text-decoration: none;
       padding: 14px 32px;
@@ -111,7 +112,7 @@
     }
 
     .footer a {
-      color: #d97706;
+      color: #0c84b4;
       text-decoration: none;
     }
 
@@ -139,17 +140,28 @@
     =========================================
   -->
   <div class="email-container">
-    
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" aria-hidden="true">
+      <tr>
+        <td width="25%" height="5" bgcolor="#e32014" style="font-size:0; line-height:0;">&nbsp;</td>
+        <td width="25%" height="5" bgcolor="#f2a900" style="font-size:0; line-height:0;">&nbsp;</td>
+        <td width="25%" height="5" bgcolor="#3a9d3a" style="font-size:0; line-height:0;">&nbsp;</td>
+        <td width="25%" height="5" bgcolor="#0c84b4" style="font-size:0; line-height:0;">&nbsp;</td>
+      </tr>
+    </table>
     <!-- 
       =========================================
-      CABECERA: Logo o Nombre de la Fundación
+      CABECERA: Logo y nombre del servicio
       =========================================
     -->
     <div class="header">
-      <!-- Si tienes el logo en una URL pública, puedes reemplazar este h1 por un <img>. 
-           Ejemplo: <img src="https://tudominio.com/img/luker.png" alt="Fundación Luker" height="40"> -->
-      <h1>Fundación Luker</h1>
-      <p style="margin: 8px 0 0; color: #ffffff; font-size: 16px;">Centro de capacitación</p>
+      <img
+        src="{{ .SiteURL }}/img/logo-fundacion-luker.png"
+        alt="Fundación Luker"
+        width="260"
+        height="104"
+        style="display:block; width:260px; max-width:100%; height:auto; margin:0 auto; border:0;"
+      >
+      <h1>Centro de capacitación</h1>
     </div>
 
     <!-- 
@@ -184,7 +196,7 @@
       
       <p style="font-size: 14px; color: #6b7280;">
         Si el botón no funciona, copia y pega el siguiente enlace en tu navegador:<br>
-        <a href="{{ .ConfirmationURL }}" style="color: #d97706; word-break: break-all;">{{ .ConfirmationURL }}</a>
+        <a href="{{ .ConfirmationURL }}" style="color: #0c84b4; word-break: break-all;">{{ .ConfirmationURL }}</a>
       </p>
     </div>
 
