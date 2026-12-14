@@ -558,6 +558,14 @@ using (
         and g.is_published
         and public.has_program_access(g.program_id)
         and (
+          cardinality(g.visible_to_teams) = 0
+          or exists (
+            select 1
+            from unnest(g.visible_to_teams) as visible_team(team_id)
+            where public.is_team_member(visible_team.team_id)
+          )
+        )
+        and (
           g.visible_to_roles @> array[public.current_user_role()]
           or public.current_user_role() = 'coordinador'
         )

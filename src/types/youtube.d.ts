@@ -9,6 +9,10 @@ interface YouTubePlayerStateEvent {
   data: number;
 }
 
+interface YouTubePlayerErrorEvent {
+  data: number;
+}
+
 interface YouTubePlayerOptions {
   videoId: string;
   host?: string;
@@ -17,6 +21,7 @@ interface YouTubePlayerOptions {
   playerVars?: Record<string, string | number>;
   events?: {
     onStateChange?: (event: YouTubePlayerStateEvent) => void;
+    onError?: (event: YouTubePlayerErrorEvent) => void;
   };
 }
 

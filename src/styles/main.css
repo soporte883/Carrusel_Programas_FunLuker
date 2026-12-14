@@ -64,6 +64,13 @@ h1 { font-size: clamp(1.45rem, 3.2vw, 2rem); line-height: 1.2; letter-spacing: -
 .global-progress > div:first-child { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); font-size: .85rem; }
 .global-progress b { color: var(--ink); }
 .global-progress .bar { margin-top: 0; }
+.program-tools { display: flex; align-items: end; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-bottom: 12px; }
+.program-progress-summary { display: grid; gap: 8px; min-width: 0; }
+.route-complete { margin: 0; color: var(--luker-green); font-size: .9rem; font-weight: 600; }
+.program-actions { display: flex; align-items: end; gap: 10px; flex-wrap: wrap; }
+.guide-search { display: grid; gap: 4px; min-width: min(280px, 100%); color: var(--muted); font-size: .82rem; font-weight: 600; }
+.guide-search input { min-width: 0; width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; }
+.continue-guide { max-width: min(100%, 440px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .how { margin: 0 0 22px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); }
 .how summary { display: flex; align-items: center; gap: 10px; padding: 13px 18px; cursor: pointer; font-weight: 600; list-style: none; }
 .how summary::-webkit-details-marker { display: none; }
@@ -257,6 +264,9 @@ h1 { font-size: clamp(1.45rem, 3.2vw, 2rem); line-height: 1.2; letter-spacing: -
 .md.login h2 { margin: 0; font-size: 1.2rem; }
 .md.login .row { display: flex; gap: 8px; }
 .vid { aspect-ratio: 16/9; background: #0e0b09; display: grid; place-items: center; color: #cfd6bd; text-align: center; padding: 0; }
+.video-error, .video-loading { width: 100%; height: 100%; display: grid; align-content: center; justify-items: center; gap: 10px; padding: 20px; }
+.video-error p { margin: 0; }
+.video-error a { color: #8bd5f2; font-weight: 600; }
 .vid > div { padding: 16px; }
 .vid video, .vid iframe { width: 100%; height: 100%; border: 0; background: #000; }
 .mb { padding: 24px 28px 8px; }
@@ -365,10 +375,6 @@ h1 { font-size: clamp(1.45rem, 3.2vw, 2rem); line-height: 1.2; letter-spacing: -
 .login-card .lead { margin: 0; color: var(--muted); font-size: .92rem; }
 .login-logo { width: 60px; height: 60px; border-radius: 14px; background: #fff; border: 1px solid var(--line); padding: 5px; }
 .login-logo img { width: 100%; height: 100%; object-fit: contain; display: block; }
-.auth-brand { display: flex; align-items: center; gap: 12px; }
-.auth-brand-copy { display: grid; gap: 2px; }
-.auth-brand-copy strong { font-size: 1rem; }
-.auth-brand-copy span { color: var(--brand); font-weight: 700; font-size: .9rem; }
 .pw-row { display: flex; gap: 8px; align-items: stretch; }
 .pw-row .btn { flex: none; }
 .test-hint { margin: 0; padding: 10px 12px; border-left: 3px solid var(--luker-yellow); background: var(--warn-bg); color: var(--warn-ink); font-size: .8rem; border-radius: 0 8px 8px 0; overflow-wrap: anywhere; }
@@ -456,6 +462,17 @@ h1 { font-size: clamp(1.45rem, 3.2vw, 2rem); line-height: 1.2; letter-spacing: -
 .admin-content-toolbar, .admin-filters { display: flex; align-items: end; gap: 12px; flex-wrap: wrap; }
 .admin-content-toolbar label, .admin-filters label { display: grid; gap: 4px; font-size: .82rem; font-weight: 600; }
 .admin-filters input, .admin-filters select, .admin-content-toolbar select { min-width: 180px; }
+.content-filters { padding: 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--soft); }
+.content-filters label:first-child { flex: 1 1 220px; }
+.content-filters label:first-child input { width: 100%; }
+.content-badges { display: flex; flex-wrap: wrap; gap: 4px; }
+.content-badge { display: inline-flex; align-items: center; padding: 3px 8px; border: 1px solid var(--line); border-radius: 999px; background: var(--soft); color: var(--ink); font-size: .74rem; font-weight: 600; white-space: nowrap; }
+.content-badge.role-aplicador { border-color: color-mix(in srgb, var(--luker-blue) 40%, var(--line)); background: color-mix(in srgb, var(--luker-blue) 10%, var(--surface)); color: color-mix(in srgb, var(--luker-blue) 70%, var(--ink)); }
+.content-badge.role-coordinador { border-color: color-mix(in srgb, var(--luker-green) 40%, var(--line)); background: color-mix(in srgb, var(--luker-green) 10%, var(--surface)); color: color-mix(in srgb, var(--luker-green) 70%, var(--ink)); }
+.content-badge.status-published { border-color: color-mix(in srgb, var(--luker-green) 40%, var(--line)); background: color-mix(in srgb, var(--luker-green) 10%, var(--surface)); color: color-mix(in srgb, var(--luker-green) 70%, var(--ink)); }
+.content-badge.status-draft { border-color: color-mix(in srgb, var(--luker-yellow) 55%, var(--line)); color: var(--warn-ink); }
+.content-video-preview-wrap { display: grid; gap: 8px; }
+.content-video-preview { width: 100%; aspect-ratio: 16 / 9; border: 1px solid var(--line); border-radius: 9px; background: #000; }
 .admin-panel .hint { margin: 0; text-align: left; }
 .team-assignment { display: grid; gap: 10px; }
 .team-assignment h3 { margin: 0; font-size: 1.05rem; }
@@ -465,6 +482,10 @@ h1 { font-size: clamp(1.45rem, 3.2vw, 2rem); line-height: 1.2; letter-spacing: -
 .swal2-popup { border: 1px solid var(--line) !important; border-radius: 14px !important; box-shadow: var(--shadow) !important; }
 .swal2-title { font-family: inherit !important; }
 @media (max-width: 600px) {
+  .program-tools, .program-actions { align-items: stretch; width: 100%; }
+  .program-actions, .program-progress-summary { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .program-actions .btn, .continue-guide { width: 100%; max-width: none; }
+  .guide-search { min-width: 0; }
   .admin-page-heading { align-items: stretch; }
   .admin-page-heading .btn { width: 100%; }
   .admin-panel { padding: 14px; }
@@ -476,6 +497,8 @@ h1 { font-size: clamp(1.45rem, 3.2vw, 2rem); line-height: 1.2; letter-spacing: -
   .admin-heading > .admin-form-actions { width: 100%; }
   .admin-filters > label { flex: 1 1 100%; }
   .admin-filters input, .admin-filters select { width: 100%; }
+  .content-filters { align-items: stretch; }
+  .content-filters label:first-child { flex-basis: 100%; }
 }
 /* ============================================
    BOTÓN DE PLAY/PAUSA DEL CARRUSEL (NUEVO)

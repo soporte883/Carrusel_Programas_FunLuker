@@ -32,6 +32,8 @@ export interface Guide {
   steps: string[];
   /** Video propio (MP4/WebM), por ejemplo subido a Supabase Storage o una URL externa. */
   videoUrl?: string;
+  /** Ruta de un video privado en Storage; se firma únicamente al abrir la guía. */
+  videoStoragePath?: string;
   /** URL de incrustación de YouTube o Vimeo. */
   embedUrl?: string;
   /** Enlace original pegado por el administrador (YouTube o Vimeo). */

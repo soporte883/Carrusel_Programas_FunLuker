@@ -107,13 +107,8 @@ async function parseGuide(value: unknown): Promise<Guide> {
   if (typeof value.description !== "string") throw new Error("Una guía tiene una descripción inválida.");
   const quizQuestions = parseQuizQuestions(value.quiz_questions);
 
-  let videoUrl = optionalText(value, "video_external_url");
-  const storagePath = optionalText(value, "video_storage_path");
-  if (storagePath) {
-    const { data, error } = await requireSupabase().storage.from("videos").createSignedUrl(storagePath, 60 * 60);
-    if (error || !data?.signedUrl) throw new Error("No se pudo preparar el video privado. Verifica sus permisos en Storage.");
-    videoUrl = data.signedUrl;
-  }
+  const videoUrl = optionalText(value, "video_external_url");
+  const videoStoragePath = optionalText(value, "video_storage_path");
 
   const order = value.sort_order;
   if (typeof order !== "number" || !Number.isInteger(order)) {
@@ -130,6 +125,7 @@ async function parseGuide(value: unknown): Promise<Guide> {
     allowedRoles: parseRoles(value.visible_to_roles),
     visibleToTeams,
     videoUrl,
+    videoStoragePath,
     embedUrl: optionalText(value, "embed_url"),
     sourceLink: optionalText(value, "source_link"),
     coverUrl: optionalText(value, "cover_url"),
@@ -152,7 +148,7 @@ function makeCatalog(programs: readonly Program[], guides: readonly Guide[]): Ca
     programs,
     guidesByProgram,
     totalGuides: guides.length,
-    publishedVideos: guides.filter((guide) => guide.videoUrl || guide.embedUrl).length,
+    publishedVideos: guides.filter((guide) => guide.videoUrl || guide.videoStoragePath || guide.embedUrl).length,
   };
 }
 

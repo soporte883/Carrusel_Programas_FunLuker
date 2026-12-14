@@ -5,6 +5,10 @@ import { COMPLETION_THRESHOLD } from "./constants";
 
 const storageKey = (userId: string) => `plataforma-formacion:progress:v2:${userId}`;
 
+function notifyCompletion(title: string): void {
+  void import("../../components/ui/alerts").then(({ showToast }) => showToast(title));
+}
+
 interface StoredProgress {
   progress: ProgressMap;
   error: string | null;
@@ -140,12 +144,15 @@ export function useProgress(
         percent,
         completed: previous?.completed === true || (!guide.quizQuestions.length && percent >= COMPLETION_THRESHOLD),
       };
+      const completedNow = !previous?.completed && row.completed;
       const next = { ...latest.current, [guide.id]: row };
       latest.current = next;
       setProgress(next);
 
       if (!isSupabaseConfigured) {
-        setError(persistLocalProgress(userId, next));
+        const persistenceError = persistLocalProgress(userId, next);
+        setError(persistenceError);
+        if (completedNow && !persistenceError) notifyCompletion(`Completaste: ${guide.title}`);
         return;
       }
 
@@ -169,6 +176,7 @@ export function useProgress(
             );
           if (saveError) throw new Error("No se pudo guardar el avance en el servidor.");
           setError(null);
+          if (completedNow) notifyCompletion(`Completaste: ${guide.title}`);
         })
         .catch((cause: unknown) => {
           setError(cause instanceof Error ? cause.message : "No se pudo guardar el avance.");
@@ -189,7 +197,13 @@ export function useProgress(
     };
     latest.current = next;
     setProgress(next);
-    if (!isSupabaseConfigured) setError(persistLocalProgress(userId, next));
+    if (!isSupabaseConfigured) {
+      const persistenceError = persistLocalProgress(userId, next);
+      setError(persistenceError);
+      if (!persistenceError) notifyCompletion("¡Comprobación aprobada! Guía completada.");
+    } else {
+      notifyCompletion("¡Comprobación aprobada! Guía completada.");
+    }
   }, [userId]);
 
   const verifyQuizEligibility = useCallback(async (guideId: string) => {

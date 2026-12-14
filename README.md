@@ -114,7 +114,7 @@ En Administración → Aplicaciones y contenido, edita una guía y añade hasta 
 
 ## Política de videos y datos
 
-La duración acordada para cada video es **mínimo 5 minutos, ideal alrededor de 5 y máximo 10**. El gestor muestra esta pauta, pero no mide la duración automáticamente: revísala antes de publicar. Los archivos subidos al bucket tienen un límite de 50 MB. El bucket `videos` es privado; las URLs firmadas se generan para usuarios autorizados. YouTube no listado puede ser compartido por cualquier persona con el enlace; confirma la política de privacidad antes de elegir un proveedor externo.
+La duración acordada para cada video es **mínimo 5 minutos, ideal alrededor de 5 y máximo 10**. El gestor muestra esta pauta, pero no mide la duración automáticamente: revísala antes de publicar. Los archivos MP4/WebM subidos al bucket tienen un límite de 50 MB; el bucket `videos` es privado y Storage valida acceso por rol y equipo. Para YouTube, primero sube el video en YouTube, habilita la inserción y luego pega su enlace en el gestor; el portal no carga videos a YouTube. Los videos Públicos o No listados pueden reproducirse fuera del portal (un enlace No listado se puede compartir), así que usa el bucket privado cuando el acceso deba limitarse estrictamente por rol o equipo.
 
 SISPAR puede manejar datos de niños: usa únicamente datos ficticios en guiones, grabaciones, capturas y ejemplos. El aviso de tratamiento de datos (Ley 1581 de 2012) requiere aprobación jurídica antes del piloto.
 

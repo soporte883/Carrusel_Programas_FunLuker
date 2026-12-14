@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import type { Guide, GuideQuizQuestion, Program, ProgramIconKey } from "../../types";
 import type { UserRole } from "../auth/authTypes";
 import { isSupabaseConfigured, requireSupabase } from "../../services/supabase";
 import { toEmbedUrl } from "../../utils/video";
+import { normalizeSearchText } from "../../utils/text";
 import { ModalOverlay } from "../../components/ui/Modal";
 
 interface ProgramForm {
@@ -43,6 +44,11 @@ interface ContentGuide extends Guide {
   storagePath?: string;
   quizDrafts: QuizQuestionDraft[];
 }
+
+type RoleFilter = "all" | "aplicador" | "coordinador" | "both";
+type PublishFilter = "all" | "published" | "draft";
+type VideoFilter = "all" | "available" | "pending";
+type TeamFilter = "all" | "atal" | "atm" | "shared";
 
 const emptyQuizQuestion = (): QuizQuestionDraft => ({
   prompt: "",
@@ -217,6 +223,11 @@ export function ContentManager() {
   const [programs, setPrograms] = useState<Array<Program & { sortOrder: number; isActive: boolean }>>([]);
   const [guides, setGuides] = useState<ContentGuide[]>([]);
   const [selectedProgramId, setSelectedProgramId] = useState("");
+  const [guideSearch, setGuideSearch] = useState("");
+  const [roleFilter, setRoleFilter] = useState<RoleFilter>("all");
+  const [publishFilter, setPublishFilter] = useState<PublishFilter>("all");
+  const [videoFilter, setVideoFilter] = useState<VideoFilter>("all");
+  const [teamFilter, setTeamFilter] = useState<TeamFilter>("all");
   const [programForm, setProgramForm] = useState<ProgramForm | null>(null);
   const [guideForm, setGuideForm] = useState<GuideForm | null>(null);
   const [coverFile, setCoverFile] = useState<File | null>(null);
@@ -345,7 +356,7 @@ export function ContentManager() {
             quizQuestions: guide.quizDrafts,
             allowedRoles: guide.allowedRoles,
             visibleToTeams: guide.visibleToTeams,
-            videoInput: guide.sourceLink ?? guide.videoUrl ?? "",
+            videoInput: guide.sourceLink ?? (guide.storagePath ? "" : guide.videoUrl ?? ""),
             coverUrl: guide.coverUrl ?? "",
             isPublished: guide.isPublished,
             removeVideo: false,
@@ -560,7 +571,39 @@ export function ContentManager() {
   };
 
   const selectedProgram = programs.find((program) => program.id === selectedProgramId);
-  const selectedGuides = guides.filter((guide) => guide.programId === selectedProgramId);
+  const selectedGuides = useMemo(
+    () => guides.filter((guide) => guide.programId === selectedProgramId),
+    [guides, selectedProgramId],
+  );
+  const normalizedGuideSearch = normalizeSearchText(guideSearch);
+  const videoPreview = useMemo(() => {
+    if (!guideForm?.videoInput.trim()) return null;
+    try {
+      return parseVideoLink(guideForm.videoInput.trim());
+    } catch {
+      return null;
+    }
+  }, [guideForm?.videoInput]);
+  const filteredGuides = useMemo(() => selectedGuides.filter((guide) => {
+    const matchesText = !normalizedGuideSearch ||
+      normalizeSearchText(`${guide.title} ${guide.description}`).includes(normalizedGuideSearch);
+    const matchesRole = roleFilter === "all" ||
+      (roleFilter === "both"
+        ? guide.allowedRoles.includes("aplicador") && guide.allowedRoles.includes("coordinador")
+        : guide.allowedRoles.length === 1 && guide.allowedRoles.includes(roleFilter));
+    const matchesPublish = publishFilter === "all" ||
+      (publishFilter === "published" ? guide.isPublished : !guide.isPublished);
+    const hasVideo = Boolean(guide.storagePath || guide.videoUrl || guide.embedUrl);
+    const matchesVideo = videoFilter === "all" ||
+      (videoFilter === "available" ? hasVideo : !hasVideo);
+    const sharedWithAll = guide.visibleToTeams.length === 0 ||
+      (guide.visibleToTeams.includes("atal") && guide.visibleToTeams.includes("atm"));
+    const matchesTeam = teamFilter === "all" ||
+      (teamFilter === "shared" ? sharedWithAll : sharedWithAll || guide.visibleToTeams.includes(teamFilter));
+    return matchesText && matchesRole && matchesPublish && matchesVideo && matchesTeam;
+  }), [selectedGuides, normalizedGuideSearch, roleFilter, publishFilter, videoFilter, teamFilter]);
+  const hasGuideFilters = Boolean(normalizedGuideSearch) || roleFilter !== "all" ||
+    publishFilter !== "all" || videoFilter !== "all" || teamFilter !== "all";
 
   return (
     <section className="admin-panel">
@@ -610,25 +653,149 @@ export function ContentManager() {
             </button>
           </div>
 
+          <div className="admin-filters content-filters" aria-label="Filtros de guías">
+            <label>
+              Buscar
+              <input
+                type="search"
+                value={guideSearch}
+                onChange={(event) => setGuideSearch(event.target.value)}
+                placeholder="Título o descripción"
+                aria-label="Buscar guía por título o descripción"
+              />
+            </label>
+            <label>
+              Roles
+              <select
+                value={roleFilter}
+                onChange={(event) => {
+                  const value = event.currentTarget.value;
+                  if (value === "all" || value === "aplicador" || value === "coordinador" || value === "both") {
+                    setRoleFilter(value);
+                  }
+                }}
+              >
+                <option value="all">Todos los roles</option>
+                <option value="aplicador">Solo aplicador</option>
+                <option value="coordinador">Solo coordinador</option>
+                <option value="both">Aplicador y coordinador</option>
+              </select>
+            </label>
+            <label>
+              Publicación
+              <select
+                value={publishFilter}
+                onChange={(event) => {
+                  const value = event.currentTarget.value;
+                  if (value === "all" || value === "published" || value === "draft") {
+                    setPublishFilter(value);
+                  }
+                }}
+              >
+                <option value="all">Todos los estados</option>
+                <option value="published">Publicadas</option>
+                <option value="draft">No publicadas</option>
+              </select>
+            </label>
+            <label>
+              Video
+              <select
+                value={videoFilter}
+                onChange={(event) => {
+                  const value = event.currentTarget.value;
+                  if (value === "all" || value === "available" || value === "pending") {
+                    setVideoFilter(value);
+                  }
+                }}
+              >
+                <option value="all">Con y sin video</option>
+                <option value="available">Video disponible</option>
+                <option value="pending">Video pendiente</option>
+              </select>
+            </label>
+            <label>
+              Equipo
+              <select
+                value={teamFilter}
+                onChange={(event) => {
+                  const value = event.currentTarget.value;
+                  if (value === "all" || value === "atal" || value === "atm" || value === "shared") {
+                    setTeamFilter(value);
+                  }
+                }}
+              >
+                <option value="all">Todos los equipos</option>
+                <option value="shared">ATAL y ATM</option>
+                <option value="atal">Incluye ATAL</option>
+                <option value="atm">Incluye ATM</option>
+              </select>
+            </label>
+            {hasGuideFilters && (
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  setGuideSearch("");
+                  setRoleFilter("all");
+                  setPublishFilter("all");
+                  setVideoFilter("all");
+                  setTeamFilter("all");
+                }}
+              >
+                Limpiar filtros
+              </button>
+            )}
+          </div>
+          <p className="hint" role="status">
+            Mostrando {filteredGuides.length} de {selectedGuides.length} guías. Despublicar una guía la oculta sin eliminarla ni borrar su historial.
+          </p>
           <p className="hint">
             El SQL habilita las comprobaciones, pero no crea preguntas automáticamente. Edita una guía para escribir de 1 a 2 preguntas; a los colaboradores les aparecerán después de ver el 90 % del video.
           </p>
           <div className="admin-table-wrap">
             <table className="admin-table">
-              <thead><tr><th>Orden</th><th>Guía</th><th>Roles</th><th>Video</th><th>Preguntas</th><th>Estado</th><th></th></tr></thead>
+              <thead><tr><th>Orden</th><th>Guía</th><th>Roles</th><th>Equipos</th><th>Video</th><th>Preguntas</th><th>Estado</th><th></th></tr></thead>
               <tbody>
-                {selectedGuides.map((guide) => (
+                {filteredGuides.map((guide) => (
                   <tr key={guide.id}>
                     <td>{guide.order}</td>
                     <td>{guide.title}<small>{guide.description}</small></td>
-                    <td>{guide.allowedRoles.join(", ")}</td>
-                    <td>{guide.storagePath ? "Archivo privado" : guide.embedUrl || guide.videoUrl ? "Enlace" : "Video pendiente"}</td>
+                    <td>
+                      <div className="content-badges">
+                        {guide.allowedRoles.map((role) => (
+                          <span className={`content-badge role-${role}`} key={role}>
+                            {role === "aplicador" ? "Aplicador" : "Coordinador"}
+                          </span>
+                        ))}
+                      </div>
+                    </td>
+                    <td>
+                      {guide.visibleToTeams.length === 0 ||
+                      (guide.visibleToTeams.includes("atal") && guide.visibleToTeams.includes("atm"))
+                        ? "ATAL y ATM"
+                        : guide.visibleToTeams.map((team) => team.toUpperCase()).join(", ")}
+                    </td>
+                    <td>
+                      {guide.storagePath ? "Archivo privado" : guide.embedUrl || guide.videoUrl ? "Enlace" : "Video pendiente"}
+                    </td>
                     <td>{guide.quizQuestions.length || "Sin preguntas"}</td>
-                    <td>{guide.isPublished ? "Publicada" : "Borrador"}</td>
+                    <td>
+                      <span className={`content-badge ${guide.isPublished ? "status-published" : "status-draft"}`}>
+                        {guide.isPublished ? "Publicada" : "No publicada"}
+                      </span>
+                    </td>
                     <td><button type="button" className="btn" onClick={() => startGuide(guide)}>Editar</button></td>
                   </tr>
                 ))}
-                {selectedGuides.length === 0 && <tr><td colSpan={7}>Esta aplicación todavía no tiene guías.</td></tr>}
+                {filteredGuides.length === 0 && (
+                  <tr>
+                    <td colSpan={8}>
+                      {selectedGuides.length === 0
+                        ? "Esta aplicación todavía no tiene guías."
+                        : "Ninguna guía coincide con esos filtros. Límpialos o prueba otra búsqueda."}
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
@@ -811,15 +978,58 @@ export function ContentManager() {
                   </label>
                 ))}
               </fieldset>
-              <label>Enlace de video (YouTube, Vimeo o MP4/WebM)<input value={guideForm.videoInput} onChange={(event) => setGuideForm({ ...guideForm, videoInput: event.target.value })} /></label>
-              {guideForm.oldStoragePath && <small>Video actual en bucket privado: {guideForm.oldStoragePath}</small>}
+              <label>
+                Enlace de video (YouTube, Vimeo o MP4/WebM)
+                <input
+                  type="url"
+                  value={guideForm.videoInput}
+                  onChange={(event) => setGuideForm({ ...guideForm, videoInput: event.target.value })}
+                  placeholder="https://youtu.be/..."
+                />
+              </label>
+              <p className="hint">
+                YouTube: primero sube el video a YouTube como Público o No listado y habilita la inserción; aquí pega el enlace del video. El portal no sube videos a YouTube. También puedes cargar un archivo MP4/WebM de hasta 50 MB.
+              </p>
+              {guideForm.videoInput.trim() && !videoPreview && (
+                <p className="msg err" role="alert">No reconocemos este enlace. Usa la URL completa de un video de YouTube, Vimeo o un archivo MP4/WebM por HTTPS.</p>
+              )}
+              {videoPreview?.embedUrl && (
+                <div className="content-video-preview-wrap">
+                  <p className="hint">Vista previa del video incrustado:</p>
+                  <iframe
+                    className="content-video-preview"
+                    src={videoPreview.embedUrl}
+                    title="Vista previa del video"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                    referrerPolicy="strict-origin-when-cross-origin"
+                    allowFullScreen
+                  />
+                </div>
+              )}
+              {videoPreview &&
+                (guideForm.allowedRoles.length < 2 || guideForm.visibleToTeams.length === 1) && (
+                  <p className="test-hint" role="note">
+                    Este público está limitado por rol o equipo, pero un enlace externo puede reproducirse fuera del portal. Los videos de YouTube Públicos o No listados también pueden compartirse. Para contenido interno, sube el archivo al bucket privado de videos.
+                  </p>
+                )}
+              {videoPreview?.externalUrl && (
+                <div className="content-video-preview-wrap">
+                  <p className="hint">Vista previa del archivo enlazado:</p>
+                  <video className="content-video-preview" src={videoPreview.externalUrl} controls preload="metadata" />
+                </div>
+              )}
+              {guideForm.oldStoragePath && <small>Ya hay un video privado guardado para esta guía.</small>}
               <label>O subir archivo MP4/WebM (máximo 50 MB)<input type="file" accept="video/mp4,video/webm" onChange={(event) => setGuideForm({ ...guideForm, file: event.target.files?.[0] ?? null })} /></label>
               
               <label>Imagen de portada (URL HTTPS) [Opcional]<input type="url" value={guideForm.coverUrl} onChange={(event) => setGuideForm({ ...guideForm, coverUrl: event.target.value })} /></label>
               <label>O subir imagen de portada (JPG, PNG)<input type="file" accept="image/jpeg, image/png, image/webp" onChange={(event) => setCoverFile(event.target.files?.[0] ?? null)} /></label>
               {coverFile && <small style={{ color: 'var(--brand)' }}>Archivo seleccionado: {coverFile.name}</small>}
               
-              <label className="admin-inline-check"><input type="checkbox" checked={guideForm.isPublished} onChange={(event) => setGuideForm({ ...guideForm, isPublished: event.target.checked })} />Publicada</label>
+              <label className="admin-inline-check">
+                <input type="checkbox" checked={guideForm.isPublished} onChange={(event) => setGuideForm({ ...guideForm, isPublished: event.target.checked })} />
+                Publicar guía
+              </label>
+              <small>Si la despublicas, dejará de aparecer a los usuarios, pero conservará su contenido e historial.</small>
               {guideForm.id && (
                 <label className="admin-inline-check">
                   <input

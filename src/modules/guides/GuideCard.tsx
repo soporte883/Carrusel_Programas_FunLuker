@@ -18,7 +18,7 @@ interface GuideCardProps {
 export function GuideCard({ guide, position, total, percent, completed, unlocked }: GuideCardProps) {
   const [imageError, setImageError] = useState(false);
   const cover = guide.coverUrl ?? getYouTubeThumbnail(guide.embedUrl);
-  const hasVideo = !!(guide.videoUrl || guide.embedUrl);
+  const hasVideo = !!(guide.videoUrl || guide.videoStoragePath || guide.embedUrl);
 
   return (
     <div className="wbody">
